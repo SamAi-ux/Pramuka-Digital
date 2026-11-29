@@ -1,0 +1,412 @@
+import {
+  DailyCheckinState,
+  GudepProfile,
+  KegiatanItem,
+  LabToolKey,
+  MateriItem,
+  P3kScenario,
+  SkuItem,
+  UserProfile,
+} from '../types/scout';
+
+export function getLocalDateKey(date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function getCurrentWeekDays(referenceDate = new Date()): Array<{
+  dateKey: string;
+  label: string;
+  isToday: boolean;
+}> {
+  const labels = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+  const dayOfWeek = referenceDate.getDay(); // 0=Sun, 1=Mon
+  const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+  const monday = new Date(referenceDate);
+  monday.setDate(referenceDate.getDate() + diffToMonday);
+  const todayKey = getLocalDateKey(referenceDate);
+
+  return labels.map((label, idx) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + idx);
+    const dateKey = getLocalDateKey(d);
+    return {
+      dateKey,
+      label,
+      isToday: dateKey === todayKey,
+    };
+  });
+}
+
+function buildInitialWeeklyDates(): string[] {
+  const now = new Date();
+  const result: string[] = [];
+  for (let offset = 3; offset >= 1; offset--) {
+    const d = new Date(now);
+    d.setDate(now.getDate() - offset);
+    result.push(getLocalDateKey(d));
+  }
+  return result;
+}
+
+export const INITIAL_CHECKIN_STATE: DailyCheckinState = {
+  streak: 3,
+  points: 30,
+  lastCheckinDate: null,
+  weeklyDates: buildInitialWeeklyDates(),
+};
+
+export const INITIAL_GUDEP_PROFILE: GudepProfile = {
+  nomorGudep: '04.012',
+  namaPangkalan: 'SMPN 1 Nusantara',
+  kota: 'Kota Bogor',
+};
+
+export const INITIAL_USER_PROFILE: UserProfile = {
+  name: 'Arya Pratama',
+  regu: 'Regu Rajawali',
+  golongan: 'Penggalang',
+  tahap: 'Tahap 1',
+  role: 'anggota',
+};
+
+export const TOOLBOX_TOOLS: Array<{
+  id: LabToolKey;
+  label: string;
+  shortDesc: string;
+}> = [
+  { id: 'kompas', label: 'Kompas', shortDesc: 'Simulasi azimut' },
+  { id: 'sandi', label: 'Sandi', shortDesc: 'Sandi geser' },
+  { id: 'p3k', label: 'P3K', shortDesc: 'Panduan cepat' },
+  { id: 'semaphore', label: 'Semaphore', shortDesc: 'Bendera isyarat' },
+  { id: 'morse', label: 'Morse', shortDesc: 'Titik & garis' },
+];
+
+export const INITIAL_MATERI: MateriItem[] = [
+  {
+    id: 'mat-1',
+    title: 'Tri Satya, Dasa Darma & Sejarah Kepanduan',
+    category: 'Kepramukaan',
+    duration: '8 menit baca',
+    summary:
+      'Memahami kode kehormatan Penggalang serta nilai sejarah Bapak Pandu Dunia dan Gerakan Pramuka Indonesia.',
+    points: [
+      'Tri Satya adalah janji sukarela Pramuka kepada Tuhan, NKRI, dan sesama.',
+      'Dasa Darma memuat sepuluh pedoman moral dari takwa hingga suci dalam pikiran, perkataan, dan perbuatan.',
+      'Gerakan Pramuka Indonesia diresmikan pada 14 Agustus 1961 melalui Keppres No. 238 Tahun 1961.',
+    ],
+    completed: true,
+  },
+  {
+    id: 'mat-2',
+    title: 'Atribut Seragam & Struktur Regu Penggalang',
+    category: 'Kepramukaan',
+    duration: '6 menit baca',
+    summary:
+      'Mengenal tata letak tanda pelantikan, tanda lokasi Gudep, papan nama regu, dan peran Pinru.',
+    points: [
+      'Tanda pelantikan dipasang di saku kiri (putra) atau kerah kiri (putri).',
+      'Satu regu Penggalang beranggotakan 6 hingga 8 orang dipimpin oleh Pemimpin Regu (Pinru).',
+      'Setangan leher merah putih melambangkan keberanian dan kesucian jiwa muda.',
+    ],
+    completed: false,
+  },
+  {
+    id: 'mat-3',
+    title: 'Simpul Mati, Pangkal, Jangkar & Ikatan Palang',
+    category: 'Pioneering & Sandi',
+    duration: '12 menit praktik',
+    summary:
+      'Keterampilan tali-temali inti untuk mendirikan tiang bendera, menara pandang sederhana, dan tandu.',
+    points: [
+      'Simpul mati menyambung dua utas tali sama besar yang kering.',
+      'Simpul pangkal mengawali dan mengakhiri ikatan palang maupun silang pada tongkat.',
+      'Ikatan palang mengikat dua tongkat yang bersilangan tegak lurus 90 derajat.',
+    ],
+    completed: false,
+  },
+  {
+    id: 'mat-4',
+    title: 'Sandi Morse, Peluit & Sandi Geser Dasar',
+    category: 'Pioneering & Sandi',
+    duration: '10 menit latihan',
+    summary:
+      'Teknik pengiriman berita jarak jauh menggunakan kombinasi titik-garis serta pola pergeseran huruf.',
+    points: [
+      'Titik (.) bernilai 1 ketukan pendek dan garis (-) bernilai 3 ketukan panjang.',
+      'Spasi antar huruf memakai jeda 3 ketukan, antar kata memakai tanda pemisah (/).',
+      'Gunakan Scout Lab di aplikasi ini untuk berlatih Sandi Morse dan Sandi Geser.',
+    ],
+    completed: false,
+  },
+  {
+    id: 'mat-5',
+    title: 'Pertolongan Pertama Lapangan & Bivak Darurat',
+    category: 'Kesehatan & Survival',
+    duration: '11 menit praktik',
+    summary:
+      'Langkah cepat menangani luka ringan, keseleo, dehidrasi, serta mendirikan bivak pelindung hujan.',
+    points: [
+      'Bersihkan luka lecet dengan air bersih mengalir sebelum menutup dengan kasa steril.',
+      'Terapkan prinsip RICE (Rest, Ice, Compression, Elevation) pada cedera keseleo ringan.',
+      'Pilih lokasi bivak yang datar, jauh dari alur air hujan, dan bebas ranting rapuh di atasnya.',
+    ],
+    completed: false,
+  },
+  {
+    id: 'mat-6',
+    title: 'Kompas Bidik & Orientasi Peta Topografi',
+    category: 'Kesehatan & Survival',
+    duration: '9 menit baca',
+    summary:
+      'Membaca sudut azimuth 0–359 derajat dan menyamakan arah utara peta dengan utara kompas.',
+    points: [
+      'Arah Utara pada 0°/360°, Timur 90°, Selatan 180°, dan Barat 270°.',
+      'Back azimuth dihitung dengan menambah atau mengurangi 180 derajat dari sudut bidik.',
+      'Jauhkan kompas dari benda besi atau magnet ponsel saat membidik titik acuan.',
+    ],
+    completed: false,
+  },
+];
+
+export const INITIAL_SKU: SkuItem[] = [
+  {
+    id: 'sku-1',
+    number: 1,
+    title: 'Ketaatan Ibadah & Toleransi Beragama',
+    category: 'Spiritual',
+    requirement:
+      'Selalu taat menjalankan ibadah sesuai agamanya serta menghargai teman yang berbeda keyakinan.',
+    achieved: true,
+  },
+  {
+    id: 'sku-2',
+    number: 2,
+    title: 'Hafal & Mengamalkan Tri Satya serta Dasa Darma',
+    category: 'Emosional',
+    requirement:
+      'Mampu mengucapkan Tri Satya dan Dasa Darma Penggalang dengan lancar beserta contoh penerapannya.',
+    achieved: true,
+  },
+  {
+    id: 'sku-3',
+    number: 3,
+    title: 'Mengenal Salam Pramuka & Lambang Tunas Kelapa',
+    category: 'Sosial',
+    requirement:
+      'Menjelaskan tiga jenis salam Pramuka dan makna filosofis lambang Gerakan Pramuka.',
+    achieved: false,
+  },
+  {
+    id: 'sku-4',
+    number: 4,
+    title: 'Menunjukkan 8 Arah Mata Angin dengan Kompas',
+    category: 'Intelektual',
+    requirement:
+      'Mampu membidik sudut azimuth dasar dan menyebutkan 8 arah mata angin di lapangan terbuka.',
+    achieved: false,
+  },
+  {
+    id: 'sku-5',
+    number: 5,
+    title: 'Membuat 4 Simpul Dasar Pionering',
+    category: 'Intelektual',
+    requirement:
+      'Dapat mempraktikkan simpul mati, simpul hidup, simpul pangkal, dan simpul anyam dengan benar.',
+    achieved: false,
+  },
+  {
+    id: 'sku-6',
+    number: 6,
+    title: 'Pengiriman Berita Sandi Morse & Semaphore',
+    category: 'Intelektual',
+    requirement:
+      'Mampu membaca dan menyusun minimal 1 kalimat singkat dalam Sandi Morse atau isyarat Semaphore.',
+    achieved: false,
+  },
+  {
+    id: 'sku-7',
+    number: 7,
+    title: 'Peraturan Baris-Berbaris (PBB) Dasar',
+    category: 'Fisik',
+    requirement:
+      'Melaksanakan aba-aba sikap sempurna, hadap kanan/kiri, balik kanan, dan penghormatan dengan tepat.',
+    achieved: false,
+  },
+];
+
+export const INITIAL_KEGIATAN: KegiatanItem[] = [
+  {
+    id: 'keg-1',
+    title: 'Latihan Rutin Mingguan & Uji Simpul Dasar',
+    date: 'Sabtu, 5 Des 2026',
+    time: '14.30 – 17.00 WIB',
+    location: 'Lapangan Utama Gudep 04.012',
+    category: 'Latihan Rutin',
+    status: 'Wajib',
+    joined: true,
+  },
+  {
+    id: 'keg-2',
+    title: 'Klinik Sandi Morse & Pengenalan Kompas Bidik',
+    date: 'Rabu, 9 Des 2026',
+    time: '15.30 – 17.00 WIB',
+    location: 'Sanggar Pramuka Pangkalan',
+    category: 'Pelatihan Teknis',
+    status: 'Terjadwal',
+    joined: false,
+  },
+  {
+    id: 'keg-3',
+    title: 'Perkemahan Sabtu-Minggu (Persami) Tahap 1',
+    date: '19–20 Des 2026',
+    time: '07.00 WIB – Selesai',
+    location: 'Bumi Perkemahan Cibubur',
+    category: 'Perkemahan',
+    status: 'Wajib',
+    joined: false,
+  },
+  {
+    id: 'keg-4',
+    title: 'Aksi Bersih Taman & Penanaman Pohon Regu',
+    date: 'Minggu, 27 Des 2026',
+    time: '06.30 – 09.30 WIB',
+    location: 'Taman Kota Nusantara',
+    category: 'Bakti Sosial',
+    status: 'Terjadwal',
+    joined: false,
+  },
+  {
+    id: 'keg-5',
+    title: 'Upacara Pembukaan Latihan Semester Ganjil',
+    date: 'Sabtu, 21 Nov 2026',
+    time: '07.30 – 09.30 WIB',
+    location: 'Lapangan Utama Gudep 04.012',
+    category: 'Upacara',
+    status: 'Selesai',
+    joined: true,
+  },
+];
+
+export const MORSE_DICT: Record<string, string> = {
+  A: '.-',
+  B: '-...',
+  C: '-.-.',
+  D: '-..',
+  E: '.',
+  F: '..-.',
+  G: '--.',
+  H: '....',
+  I: '..',
+  J: '.---',
+  K: '-.-',
+  L: '.-..',
+  M: '--',
+  N: '-.',
+  O: '---',
+  P: '.--.',
+  Q: '--.-',
+  R: '.-.',
+  S: '...',
+  T: '-',
+  U: '..-',
+  V: '...-',
+  W: '.--',
+  X: '-..-',
+  Y: '-.--',
+  Z: '--..',
+  '0': '-----',
+  '1': '.----',
+  '2': '..---',
+  '3': '...--',
+  '4': '....-',
+  '5': '.....',
+  '6': '-....',
+  '7': '--...',
+  '8': '---..',
+  '9': '----.',
+};
+
+// Clockwise degrees from 12 o'clock (0°=up, 45°=up-right, 90°=right, 135°=down-right, 180°=down, 225°=down-left, 270°=left, 315°=up-left)
+// Tuple: [tangan kanan pemegang (sisi kiri layar), tangan kiri pemegang (sisi kanan layar)]
+export const SEMAPHORE_POSITIONS: Record<string, [number, number]> = {
+  A: [135, 180],
+  B: [90, 180],
+  C: [45, 180],
+  D: [0, 180],
+  E: [180, 315],
+  F: [180, 270],
+  G: [180, 225],
+  H: [90, 135],
+  I: [45, 135],
+  J: [0, 270],
+  K: [135, 0],
+  L: [135, 315],
+  M: [135, 270],
+  N: [135, 225],
+  O: [45, 90],
+  P: [90, 0],
+  Q: [90, 315],
+  R: [90, 270],
+  S: [90, 225],
+  T: [45, 0],
+  U: [45, 315],
+  V: [0, 225],
+  W: [270, 315],
+  X: [225, 315],
+  Y: [45, 270],
+  Z: [225, 270],
+};
+
+export const P3K_SCENARIOS: P3kScenario[] = [
+  {
+    id: 'luka-lecet',
+    title: 'Luka Lecet & Goresan',
+    urgency: 'Penanganan Ringan',
+    steps: [
+      'Cuci tangan terlebih dahulu atau gunakan sarung tangan medis bersih.',
+      'Bilas area luka dengan air bersih mengalir selama 2–3 menit untuk membuang pasir atau kotoran.',
+      'Keringkan tepi luka dengan kasa steril, lalu oleskan antiseptik secukupnya.',
+      'Tutup luka dengan plester atau kasa steril agar terhindar dari debu saat berkegiatan.',
+    ],
+    warning: 'Segera rujuk ke fasilitas kesehatan bila luka dalam, terus berdarah, atau berisiko infeksi.',
+  },
+  {
+    id: 'keseleo',
+    title: 'Keseleo / Terkilir (RICE)',
+    urgency: 'Perlu Imobilisasi',
+    steps: [
+      'Rest: Hentikan aktivitas berjalan dan istirahatkan sendi yang cedera.',
+      'Ice: Kompres dingin terbungkus kain selama 15 menit untuk meredakan bengkak.',
+      'Compression: Balut perlahan dengan perban elastis tanpa membuat kesemutan.',
+      'Elevation: Posisikan bagian cedera lebih tinggi dari jantung saat beristirahat.',
+    ],
+    warning: 'Jangan memijat atau memaksa sendi bergerak bila terlihat perubahan bentuk tulang.',
+  },
+  {
+    id: 'pingsan',
+    title: 'Pingsan / Kelelahan Panas',
+    urgency: 'Prioritas Tinggi',
+    steps: [
+      'Pindahkan anggota ke tempat teduh dengan sirkulasi udara lancar.',
+      'Baringkan terlentang dan tinggikan kedua kaki sekitar 20–30 cm.',
+      'Longgarkan ikat pinggang, setangan leher, dan kancing kerah seragam.',
+      'Setelah sadar penuh, berikan air minum sedikit demi sedikit.',
+    ],
+    warning: 'Hubungi pembina dan layanan darurat medis jika tidak sadar dalam 2 menit atau sesak napas.',
+  },
+  {
+    id: 'mimisan',
+    title: 'Mimisan Saat Panas Terik',
+    urgency: 'Penanganan Cepat',
+    steps: [
+      'Dudukkan anggota dengan badan sedikit condong ke depan (jangan menengadah).',
+      'Jepit bagian lunak hidung menggunakan ibu jari dan telunjuk selama 10 menit.',
+      'Minta bernapas perlahan lewat mulut dan beri kompres dingin di pangkal hidung.',
+      'Hindari meniup atau mengorek hidung selama beberapa jam setelah darah berhenti.',
+    ],
+    warning: 'Perlu pemeriksaan medis bila perdarahan berlanjut lebih dari 20 menit.',
+  },
+];

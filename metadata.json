@@ -1,0 +1,6 @@
+{
+  "name": "Pramuka Digital",
+  "description": "Aplikasi web Bento mobile-first untuk pembelajaran materi Pramuka, laboratorium sandi & kompas, pelacakan SKU Tahap 1, dan agenda kegiatan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
