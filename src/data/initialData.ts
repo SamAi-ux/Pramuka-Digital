@@ -1,13 +1,43 @@
 import {
+  AuthSession,
   DailyCheckinState,
   GudepProfile,
+  InstitutionConfig,
   KegiatanItem,
+  LabTaskItem,
   LabToolKey,
   MateriItem,
   P3kScenario,
   SkuItem,
+  TingkatanKey,
   UserProfile,
 } from '../types/scout';
+
+export const TINGKATAN_OPTIONS: TingkatanKey[] = [
+  'Siaga',
+  'Penggalang',
+  'Penegak',
+  'Pandega',
+  'Pembina Damping',
+  'Pembina',
+];
+
+export function isPembinaTingkatan(tingkatan: TingkatanKey): boolean {
+  return tingkatan === 'Pembina' || tingkatan === 'Pembina Damping';
+}
+
+export function isStudentTingkatan(tingkatan: TingkatanKey): boolean {
+  return !isPembinaTingkatan(tingkatan);
+}
+
+export function formatKakakUsername(raw: string): string {
+  const cleaned = raw.trim().replace(/^kakak\s+/i, '').trim();
+  return cleaned ? `Kakak ${cleaned}` : 'Kakak Pramuka';
+}
+
+export function stripKakakPrefix(fullUsername: string): string {
+  return fullUsername.replace(/^kakak\s+/i, '').trim();
+}
 
 export function getLocalDateKey(date = new Date()): string {
   const year = date.getFullYear();
@@ -22,7 +52,7 @@ export function getCurrentWeekDays(referenceDate = new Date()): Array<{
   isToday: boolean;
 }> {
   const labels = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-  const dayOfWeek = referenceDate.getDay(); // 0=Sun, 1=Mon
+  const dayOfWeek = referenceDate.getDay();
   const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
   const monday = new Date(referenceDate);
   monday.setDate(referenceDate.getDate() + diffToMonday);
@@ -51,6 +81,13 @@ function buildInitialWeeklyDates(): string[] {
   return result;
 }
 
+export const INITIAL_AUTH_SESSION: AuthSession = {
+  isLoggedIn: false,
+  hasCompletedBiodata: false,
+  loginMethod: 'manual',
+  email: '',
+};
+
 export const INITIAL_CHECKIN_STATE: DailyCheckinState = {
   streak: 3,
   points: 30,
@@ -66,10 +103,15 @@ export const INITIAL_GUDEP_PROFILE: GudepProfile = {
 
 export const INITIAL_USER_PROFILE: UserProfile = {
   name: 'Arya Pratama',
+  usernameKakak: 'Kakak Arya',
+  email: 'arya.pratama@pramuka.id',
+  tingkatan: 'Penggalang',
+  asalSekolah: 'SMPN 1 Nusantara',
+  nomorGudep: '04.012',
   regu: 'Regu Rajawali',
-  golongan: 'Penggalang',
   tahap: 'Tahap 1',
   role: 'anggota',
+  adminPin: '1234',
 };
 
 export const TOOLBOX_TOOLS: Array<{
@@ -290,6 +332,116 @@ export const INITIAL_KEGIATAN: KegiatanItem[] = [
   },
 ];
 
+export const INITIAL_LAB_TASKS: LabTaskItem[] = [
+  {
+    id: 'lab-task-1',
+    title: 'Uji Bidik Sudut Timur Laut (45°) & Back Azimuth',
+    tool: 'kompas',
+    instruction:
+      'Arahkan kompas ke sudut 45°, catat arah mata anginnya, lalu hitung nilai back azimuth.',
+    points: 15,
+    completed: false,
+  },
+  {
+    id: 'lab-task-2',
+    title: 'Kirim Sandi Morse "SIAP SEDIA"',
+    tool: 'morse',
+    instruction:
+      'Ubah kalimat SIAP SEDIA ke kode titik-garis dan putar bunyi peluit untuk latihan pendengaran.',
+    points: 20,
+    completed: false,
+  },
+  {
+    id: 'lab-task-3',
+    title: 'Simulasi Penanganan Keseleo Metode RICE',
+    tool: 'p3k',
+    instruction:
+      'Pelajari dan centang seluruh 4 langkah penanganan cedera keseleo pada panduan P3K.',
+    points: 15,
+    completed: false,
+  },
+];
+
+export const INITIAL_INSTITUTION_CONFIG: InstitutionConfig = {
+  namaPramukaKhusus: 'Pramuka Rajawali 04.012',
+  namaGudep: 'SMPN 1 Nusantara',
+  nomorGudep: '04.012',
+  kota: 'Kota Bogor',
+  pinAkses: '04012',
+  materi: [
+    {
+      id: 'inst-mat-1',
+      title: 'Tata Tertib & Adat Pasukan Rajawali 04.012',
+      category: 'Kepramukaan',
+      duration: '7 menit baca',
+      summary:
+        'Pedoman disiplin apel sore, tata cara penggunaan setangan leher, dan tradisi regu di SMPN 1 Nusantara.',
+      points: [
+        'Apel pembukaan latihan dimulai tepat pukul 14.30 WIB di lapangan utama.',
+        'Setiap regu wajib membawa buku SKU, peluit, dan tali pramuka minimal 5 meter.',
+        'Pemimpin Regu melaporkan kesiapan anggota kepada Pembina Damping sebelum latihan.',
+      ],
+      completed: false,
+    },
+    {
+      id: 'inst-mat-2',
+      title: 'Modul Pionering Tiang Bendera Regu Rajawali',
+      category: 'Pioneering & Sandi',
+      duration: '15 menit praktik',
+      summary:
+        'Panduan khusus pangkalan 04.012 untuk mendirikan tiang bendera 3 tongkat dengan ikatan kaki tiga.',
+      points: [
+        'Siapkan 3 tongkat bambu 160 cm dan 2 utas tali 5 meter.',
+        'Gunakan ikatan kaki tiga di puncak sambungan dan simpul pangkal sebagai pengunci.',
+        'Uji kekokohan tiang sebelum mengibarkan bendera regu.',
+      ],
+      completed: false,
+    },
+  ],
+  kegiatan: [
+    {
+      id: 'inst-keg-1',
+      title: 'Latihan Khusus Pasukan Rajawali · Persiapan Lomba Tingkat',
+      date: 'Sabtu, 12 Des 2026',
+      time: '14.00 – 17.30 WIB',
+      location: 'Lapangan SMPN 1 Nusantara',
+      category: 'Latihan Khusus',
+      status: 'Wajib',
+      joined: false,
+    },
+    {
+      id: 'inst-keg-2',
+      title: 'Uji Kenaikan SKU & TKK Khusus Pangkalan 04.012',
+      date: 'Sabtu, 19 Des 2026',
+      time: '08.00 – 12.00 WIB',
+      location: 'Sanggar Rajawali 04.012',
+      category: 'Ujian SKU',
+      status: 'Terjadwal',
+      joined: false,
+    },
+  ],
+  labTasks: [
+    {
+      id: 'inst-lab-1',
+      title: 'Tugas Lembaga: Dekode Sandi AN Pesan Pembina',
+      tool: 'sandi',
+      instruction:
+        'Gunakan alat Sandi Geser (geser 13) untuk memecahkan pesan "ENWNJNYV FVNC" dari Pembina.',
+      points: 25,
+      completed: false,
+    },
+    {
+      id: 'inst-lab-2',
+      title: 'Tugas Lembaga: Peraga Semaphore Kata "RAJAWALI"',
+      tool: 'semaphore',
+      instruction:
+        'Ketik kata RAJAWALI pada alat Semaphore dan putar animasi huruf satu per satu.',
+      points: 20,
+      completed: false,
+    },
+  ],
+};
+
 export const MORSE_DICT: Record<string, string> = {
   A: '.-',
   B: '-...',
@@ -329,8 +481,6 @@ export const MORSE_DICT: Record<string, string> = {
   '9': '----.',
 };
 
-// Clockwise degrees from 12 o'clock (0°=up, 45°=up-right, 90°=right, 135°=down-right, 180°=down, 225°=down-left, 270°=left, 315°=up-left)
-// Tuple: [tangan kanan pemegang (sisi kiri layar), tangan kiri pemegang (sisi kanan layar)]
 export const SEMAPHORE_POSITIONS: Record<string, [number, number]> = {
   A: [135, 180],
   B: [90, 180],

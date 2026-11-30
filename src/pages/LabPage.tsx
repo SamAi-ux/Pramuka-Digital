@@ -1,5 +1,6 @@
 import {
   AlertTriangle,
+  ArrowRight,
   Check,
   Compass,
   Copy,
@@ -18,11 +19,15 @@ import {
   SEMAPHORE_POSITIONS,
   TOOLBOX_TOOLS,
 } from '../data/initialData';
-import { LabToolKey } from '../types/scout';
+import { LabTaskItem, LabToolKey } from '../types/scout';
 
 interface LabPageProps {
   activeTool: LabToolKey;
+  labTasks: LabTaskItem[];
+  isInstitutionMode: boolean;
+  institutionName: string;
   onSelectTool: (tool: LabToolKey) => void;
+  onToggleLabTask: (id: string) => void;
 }
 
 const TOOL_ICONS: Record<LabToolKey, ComponentType<{ className?: string }>> = {
@@ -84,14 +89,19 @@ function getArmEndpoint(degFromTop: number, length: number): { x: number; y: num
   };
 }
 
-export function LabPage({ activeTool, onSelectTool }: LabPageProps) {
-  // 1. Kompas state
+export function LabPage({
+  activeTool,
+  labTasks,
+  isInstitutionMode,
+  institutionName,
+  onSelectTool,
+  onToggleLabTask,
+}: LabPageProps) {
   const [bearing, setBearing] = useState(45);
   const backAzimuth = (bearing + 180) % 360;
 
-  // 2. Sandi geser state
   const [sandiInput, setSandiInput] = useState('SALAM PRAMUKA');
-  const [sandiShift, setSandiShift] = useState(13); // Sandi AN default
+  const [sandiShift, setSandiShift] = useState(13);
   const [sandiMode, setSandiMode] = useState<'encode' | 'decode'>('encode');
   const [sandiCopied, setSandiCopied] = useState(false);
 
@@ -100,12 +110,10 @@ export function LabPage({ activeTool, onSelectTool }: LabPageProps) {
     return shiftText(sandiInput, effectiveShift);
   }, [sandiInput, sandiShift, sandiMode]);
 
-  // 3. P3K state
   const [selectedP3kId, setSelectedP3kId] = useState(P3K_SCENARIOS[0].id);
   const [checkedP3kSteps, setCheckedP3kSteps] = useState<string[]>([]);
   const activeP3k = P3K_SCENARIOS.find((s) => s.id === selectedP3kId) ?? P3K_SCENARIOS[0];
 
-  // 4. Semaphore state
   const [semaphoreWord, setSemaphoreWord] = useState('PRAMUKA');
   const [semaphoreIndex, setSemaphoreIndex] = useState(0);
   const [isAnimatingSemaphore, setIsAnimatingSemaphore] = useState(false);
@@ -134,7 +142,6 @@ export function LabPage({ activeTool, onSelectTool }: LabPageProps) {
     return () => window.clearTimeout(timer);
   }, [isAnimatingSemaphore, semaphoreIndex, cleanSemaphoreLetters.length]);
 
-  // 5. Morse state
   const [morseInput, setMorseInput] = useState('SALAM PRAMUKA');
   const [isPlayingMorse, setIsPlayingMorse] = useState(false);
   const [morseCopied, setMorseCopied] = useState(false);
@@ -170,7 +177,7 @@ export function LabPage({ activeTool, onSelectTool }: LabPageProps) {
       setFlag(true);
       window.setTimeout(() => setFlag(false), 2000);
     } catch {
-      // Ignore clipboard failures in restricted iframes
+      // Ignore clipboard failures in restricted frames
     }
   };
 
@@ -231,7 +238,9 @@ export function LabPage({ activeTool, onSelectTool }: LabPageProps) {
       {/* Header & 5-Tool Switcher */}
       <section className="rounded-2xl bg-white border border-khaki/30 p-4 sm:p-5 space-y-4">
         <div className="space-y-1">
-          <p className="text-xs font-medium text-hijau">Scout Lab · 5 Alat Praktik</p>
+          <p className="text-xs font-medium text-hijau">
+            {isInstitutionMode ? `Scout Lab · ${institutionName}` : 'Scout Lab · 5 Alat Praktik'}
+          </p>
           <h1 className="font-display text-2xl font-bold text-cokelat">Toolbox Kepramukaan</h1>
           <p className="text-sm text-cokelat/80">
             Pilih alat di bawah untuk latihan navigasi, sandi, P3K lapangan, semaphore, atau morse.
@@ -572,7 +581,6 @@ export function LabPage({ activeTool, onSelectTool }: LabPageProps) {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-            {/* Visualizer */}
             <div className="md:col-span-5 rounded-2xl bg-krem border border-khaki/30 p-4 flex flex-col items-center">
               <svg
                 viewBox="0 0 200 150"
@@ -580,14 +588,11 @@ export function LabPage({ activeTool, onSelectTool }: LabPageProps) {
                 role="img"
                 aria-label={`Posisi bendera Semaphore untuk huruf ${currentSemaphoreLetter}`}
               >
-                {/* Head & Torso */}
                 <circle cx="100" cy="40" r="12" fill="#4E342E" />
                 <rect x="89" y="55" width="22" height="44" rx="8" fill="#4E342E" />
-                {/* Legs */}
                 <line x1="95" y1="99" x2="90" y2="136" stroke="#4E342E" strokeWidth="6" strokeLinecap="round" />
                 <line x1="105" y1="99" x2="110" y2="136" stroke="#4E342E" strokeWidth="6" strokeLinecap="round" />
 
-                {/* Arm 1 (Viewer Left / Right Hand) */}
                 <line
                   x1="92"
                   y1="66"
@@ -599,7 +604,6 @@ export function LabPage({ activeTool, onSelectTool }: LabPageProps) {
                 />
                 <circle cx={rightArmEnd.x} cy={rightArmEnd.y} r="6" fill="#C62828" />
 
-                {/* Arm 2 (Viewer Right / Left Hand) */}
                 <line
                   x1="108"
                   y1="66"
@@ -622,7 +626,6 @@ export function LabPage({ activeTool, onSelectTool }: LabPageProps) {
               </div>
             </div>
 
-            {/* Word input & letter grid */}
             <div className="md:col-span-7 space-y-3">
               <div>
                 <label htmlFor="semaphore-word" className="block text-xs font-medium text-cokelat/80 mb-1.5">
@@ -772,6 +775,63 @@ export function LabPage({ activeTool, onSelectTool }: LabPageProps) {
           </section>
         </div>
       )}
+
+      {/* Daftar Tugas Praktik Lab (dapat diedit & ditambah dari Dashboard Admin) */}
+      <section className="rounded-2xl bg-white border border-khaki/30 p-4 sm:p-5 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-base font-bold text-cokelat">
+              {isInstitutionMode ? `Tugas Lab ${institutionName}` : 'Daftar Tugas Lab'}
+            </h2>
+            <p className="text-xs text-cokelat/75">
+              Tugas praktik lapangan yang dikelola Pembina
+            </p>
+          </div>
+          <span className="font-mono text-xs font-semibold text-hijau tabular-nums">
+            {labTasks.filter((t) => t.completed).length}/{labTasks.length} Selesai
+          </span>
+        </div>
+
+        <div className="divide-y divide-khaki/25">
+          {labTasks.map((task) => (
+            <div
+              key={task.id}
+              className="py-3 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            >
+              <div className="min-w-0 space-y-1">
+                <p className="text-xs font-semibold text-hijau uppercase">
+                  Alat: {task.tool} · {task.points} Poin
+                </p>
+                <p className="font-display font-semibold text-sm text-cokelat">{task.title}</p>
+                <p className="text-xs text-cokelat/75 leading-relaxed">{task.instruction}</p>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onSelectTool(task.tool)}
+                  className="min-h-[40px] px-3 py-1.5 rounded-xl bg-krem border border-khaki/35 text-xs font-semibold text-cokelat hover:bg-khaki/20 flex items-center gap-1 whitespace-nowrap"
+                >
+                  <span>Buka Alat</span>
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onToggleLabTask(task.id)}
+                  className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                    task.completed
+                      ? 'bg-hijau text-krem'
+                      : 'bg-krem border border-khaki/35 text-cokelat hover:bg-khaki/20'
+                  }`}
+                >
+                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{task.completed ? 'Selesai' : 'Tandai'}</span>
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

@@ -10,14 +10,13 @@ import {
   Radio,
 } from 'lucide-react';
 import { ComponentType, useMemo, useState } from 'react';
-import { AdminDashboard } from '../components/AdminDashboard';
-import { getCurrentWeekDays, getLocalDateKey } from '../data/initialData';
+import { getCurrentWeekDays, getLocalDateKey, isPembinaTingkatan } from '../data/initialData';
 import {
   DailyCheckinState,
   GudepProfile,
+  InstitutionConfig,
   KegiatanItem,
   LabToolKey,
-  MateriItem,
   SkuItem,
   TabKey,
   UserProfile,
@@ -26,16 +25,15 @@ import {
 interface BerandaPageProps {
   user: UserProfile;
   gudep: GudepProfile;
+  institution: InstitutionConfig;
+  isInstitutionMode: boolean;
   checkin: DailyCheckinState;
-  materiList: MateriItem[];
   skuList: SkuItem[];
   kegiatanList: KegiatanItem[];
   onNavigate: (tab: TabKey) => void;
   onOpenLabTool: (tool: LabToolKey) => void;
   onOpenSkuInMateri: () => void;
   onClaimDailyCheckin: () => void;
-  onUpdateGudep: (updated: GudepProfile) => void;
-  onAddMateri: (newItem: Omit<MateriItem, 'id' | 'completed'>) => void;
 }
 
 interface ToolboxShortcut {
@@ -50,6 +48,8 @@ const BANNER_IMAGE_SRC = '/assets/aistudio/images_bebf05a4.jpg';
 export function BerandaPage({
   user,
   gudep,
+  institution,
+  isInstitutionMode,
   checkin,
   skuList,
   kegiatanList,
@@ -57,8 +57,6 @@ export function BerandaPage({
   onOpenLabTool,
   onOpenSkuInMateri,
   onClaimDailyCheckin,
-  onUpdateGudep,
-  onAddMateri,
 }: BerandaPageProps) {
   const [bannerImgFailed, setBannerImgFailed] = useState(false);
 
@@ -69,6 +67,15 @@ export function BerandaPage({
   const skuAchieved = skuList.filter((s) => s.achieved).length;
   const skuTotal = skuList.length;
   const nextKegiatan = kegiatanList.find((k) => k.status !== 'Selesai');
+
+  const isPembina = isPembinaTingkatan(user.tingkatan);
+  const displayName = isPembina && user.usernameKakak ? user.usernameKakak : user.name;
+  const activeNomorGudep = isInstitutionMode
+    ? institution.nomorGudep
+    : user.nomorGudep || gudep.nomorGudep;
+  const activeSekolah = isInstitutionMode
+    ? institution.namaPramukaKhusus
+    : user.asalSekolah || gudep.namaPangkalan;
 
   const toolboxShortcuts: ToolboxShortcut[] = [
     {
@@ -138,16 +145,16 @@ export function BerandaPage({
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">
               <p className="text-[11px] font-semibold tracking-wide text-krem/90 uppercase">
-                {user.tahap} · {user.golongan}
+                {user.tingkatan} · {isInstitutionMode ? 'Mode Pramuka Khusus' : user.tahap}
               </p>
               <h1
                 id="welcome-card-title"
                 className="font-display text-lg sm:text-xl font-bold tracking-tight text-krem truncate"
               >
-                Salam Pramuka, {user.name}
+                Salam Pramuka, {displayName}
               </h1>
               <p className="text-xs text-krem/85 truncate">
-                {user.regu} · Gudep {gudep.nomorGudep} {gudep.namaPangkalan}
+                {activeSekolah} · Gudep {activeNomorGudep}
               </p>
             </div>
 
@@ -172,7 +179,7 @@ export function BerandaPage({
               <span className="truncate">
                 {nextKegiatan
                   ? `Agenda: ${nextKegiatan.title} (${nextKegiatan.date})`
-                  : `Status SKU ${user.tahap}: ${skuAchieved}/${skuTotal} butir tercapai`}
+                  : `Status SKU: ${skuAchieved}/${skuTotal} butir tercapai`}
               </span>
             </div>
             <span className="text-[11px] font-semibold text-krem/90 flex items-center gap-1 shrink-0 whitespace-nowrap">
@@ -285,14 +292,6 @@ export function BerandaPage({
           </span>
         </button>
       </section>
-
-      {user.role === 'pembina' && (
-        <AdminDashboard
-          gudep={gudep}
-          onUpdateGudep={onUpdateGudep}
-          onAddMateri={onAddMateri}
-        />
-      )}
     </div>
   );
 }

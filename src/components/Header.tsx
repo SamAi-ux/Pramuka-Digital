@@ -1,10 +1,13 @@
 import { ShieldCheck, User } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { GudepProfile, UserProfile } from '../types/scout';
+import { isPembinaTingkatan } from '../data/initialData';
+import { GudepProfile, InstitutionConfig, UserProfile } from '../types/scout';
 
 interface HeaderProps {
   user: UserProfile;
   gudep: GudepProfile;
+  institution: InstitutionConfig;
+  isInstitutionMode: boolean;
   onOpenProfile: () => void;
 }
 
@@ -15,8 +18,14 @@ function getInitials(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-export function Header({ user, gudep, onOpenProfile }: HeaderProps) {
-  const isPembina = user.role === 'pembina';
+export function Header({
+  user,
+  gudep,
+  institution,
+  isInstitutionMode,
+  onOpenProfile,
+}: HeaderProps) {
+  const isPembina = isPembinaTingkatan(user.tingkatan);
   const [avatarFailed, setAvatarFailed] = useState(false);
 
   useEffect(() => {
@@ -24,6 +33,13 @@ export function Header({ user, gudep, onOpenProfile }: HeaderProps) {
   }, [user.avatarUrl]);
 
   const showAvatarImg = Boolean(user.avatarUrl) && !avatarFailed;
+  const appTitle = isInstitutionMode ? institution.namaPramukaKhusus : 'Pramuka Digital';
+  const activeNomorGudep = isInstitutionMode
+    ? institution.nomorGudep
+    : user.nomorGudep || gudep.nomorGudep;
+  const activeNamaGudep = isInstitutionMode
+    ? institution.namaGudep
+    : user.asalSekolah || gudep.namaPangkalan;
 
   return (
     <header className="sticky top-0 z-30 bg-krem/95 backdrop-blur-md border-b border-khaki/30">
@@ -33,23 +49,28 @@ export function Header({ user, gudep, onOpenProfile }: HeaderProps) {
             aria-hidden="true"
             className="w-9 h-9 rounded-xl bg-cokelat text-krem font-display font-extrabold text-sm tracking-tight flex items-center justify-center shrink-0"
           >
-            PD
+            {isInstitutionMode ? getInitials(institution.namaPramukaKhusus) : 'PD'}
           </div>
 
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="font-display font-bold text-base sm:text-lg tracking-tight text-cokelat whitespace-nowrap">
-                Pramuka Digital
+              <span className="font-display font-bold text-base sm:text-lg tracking-tight text-cokelat truncate">
+                {appTitle}
               </span>
               {isPembina && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-merah text-krem text-[11px] font-semibold whitespace-nowrap shrink-0">
                   <ShieldCheck className="w-3 h-3 shrink-0" aria-hidden="true" />
-                  <span>Pembina</span>
+                  <span>{user.tingkatan}</span>
+                </span>
+              )}
+              {isInstitutionMode && !isPembina && (
+                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-hijau text-krem text-[11px] font-semibold whitespace-nowrap shrink-0">
+                  Khusus
                 </span>
               )}
             </div>
             <p className="text-xs text-cokelat/75 truncate">
-              Gudep {gudep.nomorGudep} · {gudep.namaPangkalan}
+              Gudep {activeNomorGudep} · {activeNamaGudep}
             </p>
           </div>
         </div>

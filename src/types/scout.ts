@@ -4,7 +4,17 @@ export type MateriSubTab = 'materi' | 'sku';
 
 export type LabToolKey = 'kompas' | 'sandi' | 'p3k' | 'semaphore' | 'morse';
 
+export type TingkatanKey =
+  | 'Siaga'
+  | 'Penggalang'
+  | 'Penegak'
+  | 'Pandega'
+  | 'Pembina Damping'
+  | 'Pembina';
+
 export type UserRole = 'anggota' | 'pembina';
+
+export type LoginMethod = 'google' | 'manual';
 
 export type MateriCategory =
   | 'Kepramukaan'
@@ -12,6 +22,13 @@ export type MateriCategory =
   | 'Kesehatan & Survival';
 
 export type KegiatanStatus = 'Terjadwal' | 'Wajib' | 'Selesai';
+
+export interface AuthSession {
+  isLoggedIn: boolean;
+  hasCompletedBiodata: boolean;
+  loginMethod: LoginMethod;
+  email: string;
+}
 
 export interface GudepProfile {
   nomorGudep: string;
@@ -21,10 +38,15 @@ export interface GudepProfile {
 
 export interface UserProfile {
   name: string;
+  usernameKakak: string;
+  email: string;
+  tingkatan: TingkatanKey;
+  asalSekolah: string;
+  nomorGudep: string;
   regu: string;
-  golongan: string;
   tahap: string;
   role: UserRole;
+  adminPin: string;
   avatarUrl?: string;
 }
 
@@ -63,6 +85,26 @@ export interface KegiatanItem {
   category: string;
   status: KegiatanStatus;
   joined: boolean;
+}
+
+export interface LabTaskItem {
+  id: string;
+  title: string;
+  tool: LabToolKey;
+  instruction: string;
+  points: number;
+  completed: boolean;
+}
+
+export interface InstitutionConfig {
+  namaPramukaKhusus: string;
+  namaGudep: string;
+  nomorGudep: string;
+  kota: string;
+  pinAkses: string;
+  materi: MateriItem[];
+  kegiatan: KegiatanItem[];
+  labTasks: LabTaskItem[];
 }
 
 export interface P3kScenario {
