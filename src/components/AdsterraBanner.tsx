@@ -1,29 +1,40 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ADS_CONFIG,
-  isAdPlaceholder,
   isAndroidAdMobWrapperActive,
+  isValidAdsterraConfig,
 } from '../config/adsConfig';
 
 interface AdsterraBannerProps {
   enabled?: boolean;
 }
 
+type AdsterraWindow = Window & {
+  atOptions?: {
+    key: string;
+    format: string;
+    height: number;
+    width: number;
+    params: Record<string, unknown>;
+  };
+};
+
 export function AdsterraBanner({ enabled = true }: AdsterraBannerProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const [adLoadFailed, setAdLoadFailed] = useState(false);
 
-  const { enableWebAds, scriptUrl, placementId } = ADS_CONFIG.adsterra;
-  const hasValidScriptUrl =
-    !isAdPlaceholder(scriptUrl) &&
-    (scriptUrl.startsWith('https://') || scriptUrl.startsWith('//'));
-  const hasValidPlacementId = !isAdPlaceholder(placementId);
-
+  const scriptUrl = ADS_CONFIG.adsterra.scriptUrl.trim();
+  const placementId = ADS_CONFIG.adsterra.placementId.trim();
   const shouldRender =
     enabled &&
-    enableWebAds &&
-    hasValidScriptUrl &&
-    hasValidPlacementId &&
-    !isAndroidAdMobWrapperActive();
+    ADS_CONFIG.adsterra.enableWebAds &&
+    isValidAdsterraConfig(scriptUrl, placementId) &&
+    !isAndroidAdMobWrapperActive() &&
+    !adLoadFailed;
+
+  useEffect(() => {
+    setAdLoadFailed(false);
+  }, [scriptUrl, placementId, enabled]);
 
   useEffect(() => {
     if (!shouldRender || !containerRef.current) return;
@@ -31,17 +42,8 @@ export function AdsterraBanner({ enabled = true }: AdsterraBannerProps) {
     const host = containerRef.current;
     host.innerHTML = '';
 
-    (
-      window as unknown as {
-        atOptions?: {
-          key: string;
-          format: string;
-          height: number;
-          width: number;
-          params: Record<string, unknown>;
-        };
-      }
-    ).atOptions = {
+    const win = window as AdsterraWindow;
+    win.atOptions = {
       key: placementId,
       format: 'iframe',
       height: 50,
@@ -53,11 +55,16 @@ export function AdsterraBanner({ enabled = true }: AdsterraBannerProps) {
     adScript.type = 'text/javascript';
     adScript.src = scriptUrl;
     adScript.async = true;
+    adScript.setAttribute('data-cfasync', 'false');
+    adScript.onerror = () => {
+      setAdLoadFailed(true);
+    };
 
     host.appendChild(adScript);
 
     return () => {
       host.innerHTML = '';
+      delete win.atOptions;
     };
   }, [shouldRender, placementId, scriptUrl]);
 

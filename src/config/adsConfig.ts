@@ -1,5 +1,10 @@
 const env = (import.meta as { env?: Record<string, string | undefined> }).env ?? {};
 
+function readEnv(key: string, fallback: string): string {
+  const raw = env[key];
+  return typeof raw === 'string' && raw.trim() ? raw.trim() : fallback;
+}
+
 export const ADS_CONFIG = {
   /**
    * OPSI A: AdMob (hanya dipakai jika web dibungkus ke APK/AAB Android).
@@ -7,9 +12,11 @@ export const ADS_CONFIG = {
    * atau lewat environment variable saat build wrapper.
    */
   androidAdMob: {
-    appId: env.VITE_ADMOB_APP_ID || 'ADMOB_APP_ID_PLACEHOLDER',
-    bannerUnitId:
-      env.VITE_ADMOB_BANNER_UNIT_ID || 'ADMOB_BANNER_UNIT_ID_PLACEHOLDER',
+    appId: readEnv('VITE_ADMOB_APP_ID', 'ADMOB_APP_ID_PLACEHOLDER'),
+    bannerUnitId: readEnv(
+      'VITE_ADMOB_BANNER_UNIT_ID',
+      'ADMOB_BANNER_UNIT_ID_PLACEHOLDER'
+    ),
     wrapperUserAgentMarker: 'PramukaWrapperAdMob',
   },
 
@@ -22,16 +29,31 @@ export const ADS_CONFIG = {
    * - VITE_ADSTERRA_PLACEMENT_ID
    */
   adsterra: {
-    enableWebAds: env.VITE_ENABLE_WEB_ADS !== 'false',
-    scriptUrl: env.VITE_ADSTERRA_SCRIPT_URL || 'ADSTERRA_SCRIPT_URL_PLACEHOLDER',
-    placementId:
-      env.VITE_ADSTERRA_PLACEMENT_ID || 'ADSTERRA_PLACEMENT_ID_PLACEHOLDER',
+    enableWebAds: env.VITE_ENABLE_WEB_ADS?.trim().toLowerCase() !== 'false',
+    scriptUrl: readEnv(
+      'VITE_ADSTERRA_SCRIPT_URL',
+      'https://abscloud.org/1/cb16d104f220222479c0e959f7ad2dd1'
+    ),
+    placementId: readEnv(
+      'VITE_ADSTERRA_PLACEMENT_ID',
+      'db80ede8f4a6d32cfb5a68dfc06f648d'
+    ),
   },
 } as const;
 
 export function isAdPlaceholder(value: string): boolean {
   const trimmed = value.trim();
   return !trimmed || trimmed.includes('PLACEHOLDER');
+}
+
+export function isValidAdsterraConfig(
+  scriptUrl = ADS_CONFIG.adsterra.scriptUrl,
+  placementId = ADS_CONFIG.adsterra.placementId
+): boolean {
+  const cleanUrl = scriptUrl.trim();
+  const cleanId = placementId.trim();
+  if (isAdPlaceholder(cleanUrl) || isAdPlaceholder(cleanId)) return false;
+  return cleanUrl.startsWith('https://') || cleanUrl.startsWith('//');
 }
 
 export function isAndroidAdMobWrapperActive(): boolean {
