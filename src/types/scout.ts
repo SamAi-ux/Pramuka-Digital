@@ -96,12 +96,31 @@ export interface LabTaskItem {
   completed: boolean;
 }
 
+export type ThemeMode = 'light' | 'dark';
+
+export interface AppSettings {
+  theme: ThemeMode;
+  soundEnabled: boolean;
+  notificationsEnabled: boolean;
+}
+
+export interface NotificationItem {
+  id: string;
+  title: string;
+  detail: string;
+  timeLabel: string;
+  read: boolean;
+}
+
 export interface InstitutionConfig {
   namaPramukaKhusus: string;
   namaGudep: string;
   nomorGudep: string;
   kota: string;
   pinAkses: string;
+  pengumumanJudul: string;
+  pengumumanIsi: string;
+  pengumumanExpiresAt: string;
   materi: MateriItem[];
   kegiatan: KegiatanItem[];
   labTasks: LabTaskItem[];

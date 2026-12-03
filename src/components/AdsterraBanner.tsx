@@ -75,9 +75,9 @@ export function AdsterraBanner({ enabled = true }: AdsterraBannerProps) {
   return (
     <aside
       aria-label="Sponsor"
-      className="mt-4 rounded-2xl bg-white border border-khaki/30 p-3 flex flex-col items-center justify-center gap-1.5"
+      className="mt-4 rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-3 flex flex-col items-center justify-center gap-1.5"
     >
-      <span className="text-[10px] font-medium uppercase tracking-wider text-cokelat/55">
+      <span className="text-[10px] font-medium uppercase tracking-wider text-cokelat/55 dark:text-[#B8A39B]">
         Iklan
       </span>
       <div

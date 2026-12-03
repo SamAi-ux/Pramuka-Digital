@@ -1,4 +1,4 @@
-import { ShieldCheck, User } from 'lucide-react';
+import { MoreVertical, User } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { isPembinaTingkatan } from '../data/initialData';
 import { GudepProfile, InstitutionConfig, UserProfile } from '../types/scout';
@@ -8,6 +8,8 @@ interface HeaderProps {
   gudep: GudepProfile;
   institution: InstitutionConfig;
   isInstitutionMode: boolean;
+  hasUnreadNotifications?: boolean;
+  onOpenMenu: () => void;
   onOpenProfile: () => void;
 }
 
@@ -23,6 +25,8 @@ export function Header({
   gudep,
   institution,
   isInstitutionMode,
+  hasUnreadNotifications = false,
+  onOpenMenu,
   onOpenProfile,
 }: HeaderProps) {
   const isPembina = isPembinaTingkatan(user.tingkatan);
@@ -33,7 +37,9 @@ export function Header({
   }, [user.avatarUrl]);
 
   const showAvatarImg = Boolean(user.avatarUrl) && !avatarFailed;
-  const appTitle = isInstitutionMode ? institution.namaPramukaKhusus : 'Pramuka Digital';
+  const appTitle = isInstitutionMode
+    ? institution.namaPramukaKhusus
+    : 'Pramuka Digital';
   const activeNomorGudep = isInstitutionMode
     ? institution.nomorGudep
     : user.nomorGudep || gudep.nomorGudep;
@@ -41,56 +47,61 @@ export function Header({
     ? institution.namaGudep
     : user.asalSekolah || gudep.namaPangkalan;
 
+  const userSubtitle = isPembina
+    ? `${user.usernameKakak} · ${user.tingkatan}`
+    : `${user.name} · ${user.tingkatan}`;
+
   return (
-    <header className="sticky top-0 z-30 bg-krem/95 backdrop-blur-md border-b border-khaki/30">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div
-            aria-hidden="true"
-            className="w-9 h-9 rounded-xl bg-cokelat text-krem font-display font-extrabold text-sm tracking-tight flex items-center justify-center shrink-0"
+    <header className="sticky top-0 z-30 bg-[#4E342E] dark:bg-[#221713] text-[#FAF8F5] border-b border-[#3A241E] dark:border-[#3E2D26]">
+      <div className="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2.5 sm:gap-4">
+        {/* Kiri: Tombol menu tiga titik + Nama aplikasi & info pengguna */}
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={onOpenMenu}
+            aria-label="Buka menu navigasi"
+            className="relative min-h-[44px] min-w-[44px] rounded-xl bg-[#FAF8F5]/10 hover:bg-[#FAF8F5]/20 text-[#FAF8F5] flex items-center justify-center shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF8F5]"
           >
-            {isInstitutionMode ? getInitials(institution.namaPramukaKhusus) : 'PD'}
-          </div>
+            <MoreVertical className="w-5 h-5" aria-hidden="true" />
+            {hasUnreadNotifications && (
+              <span
+                aria-label="Notifikasi belum dibaca"
+                className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-[#E6A23C] ring-2 ring-[#4E342E] dark:ring-[#221713]"
+              />
+            )}
+          </button>
 
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="font-display font-bold text-base sm:text-lg tracking-tight text-cokelat truncate">
-                {appTitle}
-              </span>
-              {isPembina && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-merah text-krem text-[11px] font-semibold whitespace-nowrap shrink-0">
-                  <ShieldCheck className="w-3 h-3 shrink-0" aria-hidden="true" />
-                  <span>{user.tingkatan}</span>
-                </span>
-              )}
-              {isInstitutionMode && !isPembina && (
-                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-hijau text-krem text-[11px] font-semibold whitespace-nowrap shrink-0">
-                  Khusus
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-cokelat/75 truncate">
-              Gudep {activeNomorGudep} · {activeNamaGudep}
+            <h1 className="font-display font-bold text-sm sm:text-base tracking-tight text-[#FAF8F5] truncate leading-tight">
+              {appTitle}
+            </h1>
+            <p className="text-[11px] sm:text-xs text-[#FAF8F5]/80 truncate">
+              {userSubtitle} · Gudep {activeNomorGudep} · {activeNamaGudep}
             </p>
           </div>
         </div>
 
+        {/* Kanan: Tombol Profil */}
         <button
           type="button"
           onClick={onOpenProfile}
           aria-label={`Buka profil ${user.name}`}
-          className="min-h-[44px] pl-1.5 pr-3.5 py-1.5 rounded-xl bg-white border border-khaki/40 text-cokelat hover:bg-cokelat hover:text-krem hover:border-cokelat transition-colors duration-150 flex items-center gap-2 text-sm font-medium whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hijau"
+          className="min-h-[44px] pl-1.5 pr-3 py-1.5 rounded-xl bg-[#FAF8F5] text-[#4E342E] hover:bg-[#EFE7DC] dark:bg-[#33241E] dark:text-[#FAF8F5] dark:hover:bg-[#3F2D26] dark:border dark:border-[#523D34] transition-colors duration-150 flex items-center gap-2 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FAF8F5]"
         >
           {showAvatarImg ? (
             <img
               src={user.avatarUrl}
               alt={`Foto profil ${user.name}`}
               onError={() => setAvatarFailed(true)}
-              className="w-7 h-7 rounded-lg object-cover border border-khaki/30 shrink-0"
+              className="w-7 h-7 rounded-lg object-cover border border-[#A1887F]/40 shrink-0"
             />
           ) : (
-            <span className="w-7 h-7 rounded-lg bg-krem border border-khaki/35 text-cokelat flex items-center justify-center text-[11px] font-bold shrink-0">
-              {user.name.trim() ? getInitials(user.name) : <User className="w-3.5 h-3.5" aria-hidden="true" />}
+            <span className="w-7 h-7 rounded-lg bg-[#4E342E] text-[#FAF8F5] dark:bg-[#FAF8F5]/15 flex items-center justify-center text-[11px] font-bold shrink-0">
+              {user.name.trim() ? (
+                getInitials(user.name)
+              ) : (
+                <User className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
             </span>
           )}
           <span>Profil</span>

@@ -46,12 +46,22 @@ export function AdminDashboardPage({
   const [sectionTab, setSectionTab] = useState<AdminSectionTab>('lembaga');
   const [notice, setNotice] = useState('');
 
-  // 1. Lembaga & PIN state
+  // 1. Lembaga, PIN & Pengumuman Khusus state
   const [namaPramukaKhusus, setNamaPramukaKhusus] = useState(institution.namaPramukaKhusus);
   const [namaGudep, setNamaGudep] = useState(institution.namaGudep);
   const [nomorGudep, setNomorGudep] = useState(institution.nomorGudep);
   const [kota, setKota] = useState(institution.kota);
   const [pinAkses, setPinAkses] = useState(institution.pinAkses);
+  const [pengumumanJudul, setPengumumanJudul] = useState(
+    institution.pengumumanJudul || 'Pengumuman Khusus Pembina'
+  );
+  const [pengumumanIsi, setPengumumanIsi] = useState(institution.pengumumanIsi || '');
+  const [pengumumanExpiresAt, setPengumumanExpiresAt] = useState(() => {
+    const parsed = Date.parse(institution.pengumumanExpiresAt);
+    const d = Number.isNaN(parsed) ? new Date(Date.now() + 24 * 60 * 60 * 1000) : new Date(parsed);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  });
 
   // 2. Materi form state (Add / Edit)
   const [editingMateriId, setEditingMateriId] = useState<string | null>(null);
@@ -82,8 +92,21 @@ export function AdminDashboardPage({
     window.setTimeout(() => setNotice(''), 3000);
   };
 
+  const applyExpiryMinutesFromNow = (minutes: number) => {
+    const d = new Date(Date.now() + minutes * 60 * 1000);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    setPengumumanExpiresAt(
+      `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+    );
+  };
+
   const handleSaveLembaga = (e: FormEvent) => {
     e.preventDefault();
+    const parsedExpiry = new Date(pengumumanExpiresAt);
+    const nextIsoExpiry = Number.isNaN(parsedExpiry.getTime())
+      ? new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+      : parsedExpiry.toISOString();
+
     onUpdateInstitution({
       ...institution,
       namaPramukaKhusus: namaPramukaKhusus.trim() || institution.namaPramukaKhusus,
@@ -91,8 +114,11 @@ export function AdminDashboardPage({
       nomorGudep: nomorGudep.trim() || institution.nomorGudep,
       kota: kota.trim() || institution.kota,
       pinAkses: pinAkses.trim() || institution.pinAkses,
+      pengumumanJudul: pengumumanJudul.trim() || 'Pengumuman Khusus Pembina',
+      pengumumanIsi: pengumumanIsi.trim() || institution.pengumumanIsi,
+      pengumumanExpiresAt: nextIsoExpiry,
     });
-    showNotice('Identitas Gudep, Nama Pramuka Khusus, dan PIN Akses berhasil disimpan.');
+    showNotice('Identitas Gudep, Pengumuman Khusus, dan PIN Akses berhasil disimpan.');
   };
 
   const resetMateriForm = () => {
@@ -366,20 +392,20 @@ export function AdminDashboardPage({
       {sectionTab === 'lembaga' && (
         <form
           onSubmit={handleSaveLembaga}
-          className="rounded-2xl bg-white border border-khaki/30 p-4 sm:p-5 space-y-4"
+          className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-4 sm:p-5 space-y-4"
         >
           <div>
             <h2 className="font-display text-base sm:text-lg font-bold text-cokelat">
               Identitas Lembaga & PIN Akses Pramuka Khusus
             </h2>
-            <p className="text-xs text-cokelat/75 mt-0.5">
+            <p className="text-xs text-cokelat/75 dark:text-[#B8A39B] mt-0.5">
               Siswa menggunakan PIN di bawah ini pada menu Profil untuk masuk ke aplikasi khusus lembaga Anda.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div className="sm:col-span-2">
-              <label htmlFor="adm-nama-khusus" className="block text-xs font-medium text-cokelat/80 mb-1">
+              <label htmlFor="adm-nama-khusus" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
                 Nama Pramuka Khusus (Identitas Aplikasi Lembaga)
               </label>
               <input
@@ -387,13 +413,13 @@ export function AdminDashboardPage({
                 type="text"
                 value={namaPramukaKhusus}
                 onChange={(e) => setNamaPramukaKhusus(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem border border-khaki/40 text-sm text-cokelat focus:outline-none focus:border-hijau"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
                 required
               />
             </div>
 
             <div>
-              <label htmlFor="adm-nama-gudep" className="block text-xs font-medium text-cokelat/80 mb-1">
+              <label htmlFor="adm-nama-gudep" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
                 Nama Gudep / Pangkalan
               </label>
               <input
@@ -401,13 +427,13 @@ export function AdminDashboardPage({
                 type="text"
                 value={namaGudep}
                 onChange={(e) => setNamaGudep(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem border border-khaki/40 text-sm text-cokelat focus:outline-none focus:border-hijau"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
                 required
               />
             </div>
 
             <div>
-              <label htmlFor="adm-nomor-gudep" className="block text-xs font-medium text-cokelat/80 mb-1">
+              <label htmlFor="adm-nomor-gudep" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
                 Nomor Gudep
               </label>
               <input
@@ -415,13 +441,13 @@ export function AdminDashboardPage({
                 type="text"
                 value={nomorGudep}
                 onChange={(e) => setNomorGudep(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem border border-khaki/40 text-sm font-mono text-cokelat focus:outline-none focus:border-hijau"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm font-mono text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
                 required
               />
             </div>
 
             <div>
-              <label htmlFor="adm-kota" className="block text-xs font-medium text-cokelat/80 mb-1">
+              <label htmlFor="adm-kota" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
                 Kota / Kwarcab
               </label>
               <input
@@ -429,13 +455,13 @@ export function AdminDashboardPage({
                 type="text"
                 value={kota}
                 onChange={(e) => setKota(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem border border-khaki/40 text-sm text-cokelat focus:outline-none focus:border-hijau"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
                 required
               />
             </div>
 
             <div>
-              <label htmlFor="adm-pin-khusus" className="block text-xs font-medium text-cokelat/80 mb-1">
+              <label htmlFor="adm-pin-khusus" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
                 PIN Akses Pramuka Khusus
               </label>
               <input
@@ -444,9 +470,80 @@ export function AdminDashboardPage({
                 maxLength={10}
                 value={pinAkses}
                 onChange={(e) => setPinAkses(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem border border-khaki/40 text-sm font-mono font-bold text-cokelat focus:outline-none focus:border-hijau"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm font-mono font-bold text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
                 required
               />
+            </div>
+
+            <div className="sm:col-span-2 pt-2 border-t border-khaki/25 space-y-3">
+              <div>
+                <h3 className="font-display text-sm font-bold text-cokelat">
+                  Kartu Pengumuman Khusus Pembina
+                </h3>
+                <p className="text-xs text-cokelat/70 dark:text-[#B8A39B]">
+                  Tampil di paling atas Beranda setelah kode khusus dimasukkan, lalu otomatis hilang melewati batas waktu.
+                </p>
+              </div>
+
+              <div>
+                <label htmlFor="adm-ann-title" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
+                  Judul Pengumuman
+                </label>
+                <input
+                  id="adm-ann-title"
+                  type="text"
+                  value={pengumumanJudul}
+                  onChange={(e) => setPengumumanJudul(e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
+                  required
+                />
+              </div>
+
+              <div>
+                <label htmlFor="adm-ann-body" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
+                  Isi Pengumuman Pembina
+                </label>
+                <textarea
+                  id="adm-ann-body"
+                  rows={2}
+                  value={pengumumanIsi}
+                  onChange={(e) => setPengumumanIsi(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
+                  required
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label htmlFor="adm-ann-expiry" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF]">
+                  Batas Waktu Tampil Pengumuman
+                </label>
+                <input
+                  id="adm-ann-expiry"
+                  type="datetime-local"
+                  value={pengumumanExpiresAt}
+                  onChange={(e) => setPengumumanExpiresAt(e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm font-mono text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
+                  required
+                />
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { label: '1 Menit (Uji)', mins: 1 },
+                    { label: '1 Jam', mins: 60 },
+                    { label: '6 Jam', mins: 360 },
+                    { label: '24 Jam', mins: 1440 },
+                    { label: '3 Hari', mins: 4320 },
+                  ].map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => applyExpiryMinutesFromNow(preset.mins)}
+                      className="min-h-[34px] px-2.5 py-1 rounded-lg bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] hover:border-cokelat text-[11px] font-semibold text-cokelat dark:text-[#F5EFE8] transition-colors"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
 
@@ -466,7 +563,7 @@ export function AdminDashboardPage({
         <div className="space-y-4">
           <form
             onSubmit={handleSaveMateri}
-            className="rounded-2xl bg-white border border-khaki/30 p-4 sm:p-5 space-y-3.5"
+            className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-4 sm:p-5 space-y-3.5"
           >
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-base font-bold text-cokelat flex items-center gap-2">
@@ -486,7 +583,7 @@ export function AdminDashboardPage({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="sm:col-span-2">
-                <label htmlFor="adm-mat-title" className="block text-xs font-medium text-cokelat/80 mb-1">
+                <label htmlFor="adm-mat-title" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
                   Judul Materi
                 </label>
                 <input
@@ -495,20 +592,20 @@ export function AdminDashboardPage({
                   value={matTitle}
                   onChange={(e) => setMatTitle(e.target.value)}
                   placeholder="Contoh: Peraturan Baris-Berbaris Khusus"
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem border border-khaki/40 text-sm text-cokelat"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8]"
                   required
                 />
               </div>
 
               <div>
-                <label htmlFor="adm-mat-cat" className="block text-xs font-medium text-cokelat/80 mb-1">
+                <label htmlFor="adm-mat-cat" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
                   Kategori
                 </label>
                 <select
                   id="adm-mat-cat"
                   value={matCategory}
                   onChange={(e) => setMatCategory(e.target.value as MateriCategory)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem border border-khaki/40 text-sm text-cokelat"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8]"
                 >
                   {MATERI_CATEGORIES.map((c) => (
                     <option key={c} value={c}>
@@ -519,7 +616,7 @@ export function AdminDashboardPage({
               </div>
 
               <div>
-                <label htmlFor="adm-mat-dur" className="block text-xs font-medium text-cokelat/80 mb-1">
+                <label htmlFor="adm-mat-dur" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
                   Durasi
                 </label>
                 <input
@@ -527,12 +624,12 @@ export function AdminDashboardPage({
                   type="text"
                   value={matDuration}
                   onChange={(e) => setMatDuration(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem border border-khaki/40 text-sm text-cokelat"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8]"
                 />
               </div>
 
               <div className="sm:col-span-2">
-                <label htmlFor="adm-mat-sum" className="block text-xs font-medium text-cokelat/80 mb-1">
+                <label htmlFor="adm-mat-sum" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
                   Ringkasan Materi
                 </label>
                 <textarea
@@ -540,13 +637,13 @@ export function AdminDashboardPage({
                   rows={2}
                   value={matSummary}
                   onChange={(e) => setMatSummary(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-krem border border-khaki/40 text-sm text-cokelat"
+                  className="w-full px-3 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8]"
                   required
                 />
               </div>
 
               <div className="sm:col-span-2">
-                <label htmlFor="adm-mat-pts" className="block text-xs font-medium text-cokelat/80 mb-1">
+                <label htmlFor="adm-mat-pts" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
                   Poin Materi (satu per baris)
                 </label>
                 <textarea
@@ -554,7 +651,7 @@ export function AdminDashboardPage({
                   rows={2}
                   value={matPoints}
                   onChange={(e) => setMatPoints(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-krem border border-khaki/40 text-sm text-cokelat"
+                  className="w-full px-3 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8]"
                 />
               </div>
             </div>
@@ -569,22 +666,22 @@ export function AdminDashboardPage({
             </div>
           </form>
 
-          <div className="rounded-2xl bg-white border border-khaki/30 divide-y divide-khaki/25">
+          <div className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] divide-y divide-khaki/25 dark:divide-[#3E2D26]">
             {institution.materi.map((item) => (
               <div key={item.id} className="p-4 flex items-start justify-between gap-3">
                 <div className="min-w-0 space-y-0.5">
                   <p className="text-xs text-hijau font-medium">
                     {item.category} · {item.duration}
                   </p>
-                  <p className="font-display font-bold text-sm text-cokelat">{item.title}</p>
-                  <p className="text-xs text-cokelat/75">{item.summary}</p>
+                  <p className="font-display font-bold text-sm text-cokelat dark:text-[#F5EFE8]">{item.title}</p>
+                  <p className="text-xs text-cokelat/75 dark:text-[#B8A39B]">{item.summary}</p>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => handleStartEditMateri(item)}
                     aria-label={`Edit ${item.title}`}
-                    className="min-h-[40px] min-w-[40px] rounded-xl bg-krem border border-khaki/35 text-cokelat hover:bg-khaki/20 flex items-center justify-center"
+                    className="min-h-[40px] min-w-[40px] rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] text-cokelat dark:text-[#F5EFE8] hover:bg-khaki/20 flex items-center justify-center"
                   >
                     <Pencil className="w-4 h-4" />
                   </button>
@@ -592,7 +689,7 @@ export function AdminDashboardPage({
                     type="button"
                     onClick={() => handleDeleteMateri(item.id)}
                     aria-label={`Hapus ${item.title}`}
-                    className="min-h-[40px] min-w-[40px] rounded-xl bg-krem border border-khaki/35 text-merah hover:bg-merah/10 flex items-center justify-center"
+                    className="min-h-[40px] min-w-[40px] rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] text-merah hover:bg-merah/10 flex items-center justify-center"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -608,7 +705,7 @@ export function AdminDashboardPage({
         <div className="space-y-4">
           <form
             onSubmit={handleSaveKegiatan}
-            className="rounded-2xl bg-white border border-khaki/30 p-4 sm:p-5 space-y-3.5"
+            className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-4 sm:p-5 space-y-3.5"
           >
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-base font-bold text-cokelat flex items-center gap-2">
@@ -628,7 +725,7 @@ export function AdminDashboardPage({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="sm:col-span-2">
-                <label htmlFor="adm-keg-title" className="block text-xs font-medium text-cokelat/80 mb-1">
+                <label htmlFor="adm-keg-title" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
                   Nama Kegiatan
                 </label>
                 <input
@@ -637,13 +734,13 @@ export function AdminDashboardPage({
                   value={kegTitle}
                   onChange={(e) => setKegTitle(e.target.value)}
                   placeholder="Contoh: Gladian Pemimpin Regu"
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem border border-khaki/40 text-sm text-cokelat"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8]"
                   required
                 />
               </div>
 
               <div>
-                <label htmlFor="adm-keg-date" className="block text-xs font-medium text-cokelat/80 mb-1">
+                <label htmlFor="adm-keg-date" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
                   Tanggal
                 </label>
                 <input
@@ -652,13 +749,13 @@ export function AdminDashboardPage({
                   value={kegDate}
                   onChange={(e) => setKegDate(e.target.value)}
                   placeholder="Sabtu, 19 Des 2026"
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem border border-khaki/40 text-sm text-cokelat"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8]"
                   required
                 />
               </div>
 
               <div>
-                <label htmlFor="adm-keg-time" className="block text-xs font-medium text-cokelat/80 mb-1">
+                <label htmlFor="adm-keg-time" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
                   Waktu
                 </label>
                 <input
@@ -667,12 +764,12 @@ export function AdminDashboardPage({
                   value={kegTime}
                   onChange={(e) => setKegTime(e.target.value)}
                   placeholder="14.30 – 17.00 WIB"
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem border border-khaki/40 text-sm text-cokelat"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8]"
                 />
               </div>
 
               <div>
-                <label htmlFor="adm-keg-loc" className="block text-xs font-medium text-cokelat/80 mb-1">
+                <label htmlFor="adm-keg-loc" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
                   Lokasi
                 </label>
                 <input
@@ -681,20 +778,20 @@ export function AdminDashboardPage({
                   value={kegLocation}
                   onChange={(e) => setKegLocation(e.target.value)}
                   placeholder="Lapangan Sekolah"
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem border border-khaki/40 text-sm text-cokelat"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8]"
                   required
                 />
               </div>
 
               <div>
-                <label htmlFor="adm-keg-status" className="block text-xs font-medium text-cokelat/80 mb-1">
+                <label htmlFor="adm-keg-status" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
                   Status
                 </label>
                 <select
                   id="adm-keg-status"
                   value={kegStatus}
                   onChange={(e) => setKegStatus(e.target.value as KegiatanStatus)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem border border-khaki/40 text-sm text-cokelat"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8]"
                 >
                   {KEGIATAN_STATUSES.map((s) => (
                     <option key={s} value={s}>
@@ -715,15 +812,15 @@ export function AdminDashboardPage({
             </div>
           </form>
 
-          <div className="rounded-2xl bg-white border border-khaki/30 divide-y divide-khaki/25">
+          <div className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] divide-y divide-khaki/25 dark:divide-[#3E2D26]">
             {institution.kegiatan.map((item) => (
               <div key={item.id} className="p-4 flex items-start justify-between gap-3">
                 <div className="min-w-0 space-y-0.5">
                   <p className="text-xs font-semibold text-merah">
                     {item.status} · {item.date}
                   </p>
-                  <p className="font-display font-bold text-sm text-cokelat">{item.title}</p>
-                  <p className="text-xs text-cokelat/75">
+                  <p className="font-display font-bold text-sm text-cokelat dark:text-[#F5EFE8]">{item.title}</p>
+                  <p className="text-xs text-cokelat/75 dark:text-[#B8A39B]">
                     {item.time} · {item.location}
                   </p>
                 </div>
@@ -732,7 +829,7 @@ export function AdminDashboardPage({
                     type="button"
                     onClick={() => handleStartEditKegiatan(item)}
                     aria-label={`Edit ${item.title}`}
-                    className="min-h-[40px] min-w-[40px] rounded-xl bg-krem border border-khaki/35 text-cokelat hover:bg-khaki/20 flex items-center justify-center"
+                    className="min-h-[40px] min-w-[40px] rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] text-cokelat dark:text-[#F5EFE8] hover:bg-khaki/20 flex items-center justify-center"
                   >
                     <Pencil className="w-4 h-4" />
                   </button>
@@ -740,7 +837,7 @@ export function AdminDashboardPage({
                     type="button"
                     onClick={() => handleDeleteKegiatan(item.id)}
                     aria-label={`Hapus ${item.title}`}
-                    className="min-h-[40px] min-w-[40px] rounded-xl bg-krem border border-khaki/35 text-merah hover:bg-merah/10 flex items-center justify-center"
+                    className="min-h-[40px] min-w-[40px] rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] text-merah hover:bg-merah/10 flex items-center justify-center"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -756,7 +853,7 @@ export function AdminDashboardPage({
         <div className="space-y-4">
           <form
             onSubmit={handleSaveLabTask}
-            className="rounded-2xl bg-white border border-khaki/30 p-4 sm:p-5 space-y-3.5"
+            className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-4 sm:p-5 space-y-3.5"
           >
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-base font-bold text-cokelat flex items-center gap-2">
@@ -776,7 +873,7 @@ export function AdminDashboardPage({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="sm:col-span-2">
-                <label htmlFor="adm-lab-title" className="block text-xs font-medium text-cokelat/80 mb-1">
+                <label htmlFor="adm-lab-title" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
                   Judul Tugas Lab
                 </label>
                 <input
@@ -785,20 +882,20 @@ export function AdminDashboardPage({
                   value={labTitle}
                   onChange={(e) => setLabTitle(e.target.value)}
                   placeholder="Contoh: Sandi AN Pesan Pos 2"
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem border border-khaki/40 text-sm text-cokelat"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8]"
                   required
                 />
               </div>
 
               <div>
-                <label htmlFor="adm-lab-tool" className="block text-xs font-medium text-cokelat/80 mb-1">
+                <label htmlFor="adm-lab-tool" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
                   Alat Praktik Terkait
                 </label>
                 <select
                   id="adm-lab-tool"
                   value={labTool}
                   onChange={(e) => setLabTool(e.target.value as LabToolKey)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem border border-khaki/40 text-sm text-cokelat"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8]"
                 >
                   {TOOLBOX_TOOLS.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -809,7 +906,7 @@ export function AdminDashboardPage({
               </div>
 
               <div>
-                <label htmlFor="adm-lab-pts" className="block text-xs font-medium text-cokelat/80 mb-1">
+                <label htmlFor="adm-lab-pts" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
                   Poin Tugas
                 </label>
                 <input
@@ -819,12 +916,12 @@ export function AdminDashboardPage({
                   max={100}
                   value={labPoints}
                   onChange={(e) => setLabPoints(Number(e.target.value))}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem border border-khaki/40 text-sm font-mono text-cokelat"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm font-mono text-cokelat dark:text-[#F5EFE8]"
                 />
               </div>
 
               <div className="sm:col-span-2">
-                <label htmlFor="adm-lab-inst" className="block text-xs font-medium text-cokelat/80 mb-1">
+                <label htmlFor="adm-lab-inst" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
                   Instruksi Tugas
                 </label>
                 <textarea
@@ -833,7 +930,7 @@ export function AdminDashboardPage({
                   value={labInstruction}
                   onChange={(e) => setLabInstruction(e.target.value)}
                   placeholder="Tuliskan instruksi jelas yang harus dikerjakan anggota..."
-                  className="w-full px-3 py-2 rounded-xl bg-krem border border-khaki/40 text-sm text-cokelat"
+                  className="w-full px-3 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8]"
                   required
                 />
               </div>
@@ -849,22 +946,22 @@ export function AdminDashboardPage({
             </div>
           </form>
 
-          <div className="rounded-2xl bg-white border border-khaki/30 divide-y divide-khaki/25">
+          <div className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] divide-y divide-khaki/25 dark:divide-[#3E2D26]">
             {institution.labTasks.map((task) => (
               <div key={task.id} className="p-4 flex items-start justify-between gap-3">
                 <div className="min-w-0 space-y-0.5">
                   <p className="text-xs font-semibold text-hijau uppercase">
                     Alat: {task.tool} · {task.points} Poin
                   </p>
-                  <p className="font-display font-bold text-sm text-cokelat">{task.title}</p>
-                  <p className="text-xs text-cokelat/75">{task.instruction}</p>
+                  <p className="font-display font-bold text-sm text-cokelat dark:text-[#F5EFE8]">{task.title}</p>
+                  <p className="text-xs text-cokelat/75 dark:text-[#B8A39B]">{task.instruction}</p>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => handleStartEditLab(task)}
                     aria-label={`Edit ${task.title}`}
-                    className="min-h-[40px] min-w-[40px] rounded-xl bg-krem border border-khaki/35 text-cokelat hover:bg-khaki/20 flex items-center justify-center"
+                    className="min-h-[40px] min-w-[40px] rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] text-cokelat dark:text-[#F5EFE8] hover:bg-khaki/20 flex items-center justify-center"
                   >
                     <Pencil className="w-4 h-4" />
                   </button>
@@ -872,7 +969,7 @@ export function AdminDashboardPage({
                     type="button"
                     onClick={() => handleDeleteLab(task.id)}
                     aria-label={`Hapus ${task.title}`}
-                    className="min-h-[40px] min-w-[40px] rounded-xl bg-krem border border-khaki/35 text-merah hover:bg-merah/10 flex items-center justify-center"
+                    className="min-h-[40px] min-w-[40px] rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] text-merah hover:bg-merah/10 flex items-center justify-center"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>

@@ -41,25 +41,25 @@ export function MateriPage({
 
   return (
     <div className="space-y-4">
-      <section className="rounded-2xl bg-white border border-khaki/30 p-4 sm:p-5 space-y-4">
+      <section className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-4 sm:p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="space-y-1">
-            <p className="text-xs font-medium text-hijau">Pustaka & Kecakapan Penggalang</p>
-            <h1 className="font-display text-2xl font-bold text-cokelat">
+            <p className="text-xs font-medium text-hijau dark:text-[#81C784]">Pustaka & Kecakapan Pramuka</p>
+            <h1 className="font-display text-2xl font-bold text-cokelat dark:text-[#F5EFE8]">
               {activeSubTab === 'materi' ? 'Materi Kepramukaan' : 'Checklist SKU Tahap 1'}
             </h1>
-            <p className="text-sm text-cokelat/80">
+            <p className="text-sm text-cokelat/80 dark:text-[#D7C4B8]">
               {activeSubTab === 'materi'
                 ? 'Pilih kategori dan tandai materi yang sudah selesai dipelajari.'
                 : 'Tekan butir syarat kecakapan umum yang telah selesai diuji pembina.'}
             </p>
           </div>
 
-          <div className="rounded-2xl bg-krem border border-khaki/30 px-4 py-2.5 text-left sm:text-right shrink-0">
-            <p className="text-xs text-cokelat/70">
+          <div className="rounded-2xl bg-krem dark:bg-[#1B1310] border border-khaki/30 dark:border-[#3E2D26] px-4 py-2.5 text-left sm:text-right shrink-0">
+            <p className="text-xs text-cokelat/70 dark:text-[#B8A39B]">
               {activeSubTab === 'materi' ? 'Progres Materi' : 'Capaian SKU'}
             </p>
-            <p className="font-mono text-lg font-bold text-cokelat tabular-nums">
+            <p className="font-mono text-lg font-bold text-cokelat dark:text-[#F5EFE8] tabular-nums">
               {activeSubTab === 'materi'
                 ? `${materiCompletedCount}/${materiList.length} Selesai`
                 : `${skuAchievedCount}/${skuTotalCount} (${skuPercent}%)`}
@@ -71,7 +71,7 @@ export function MateriPage({
         <div
           role="tablist"
           aria-label="Bagian Materi dan SKU"
-          className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-krem border border-khaki/25"
+          className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/25 dark:border-[#3E2D26]"
         >
           <button
             type="button"
@@ -80,8 +80,8 @@ export function MateriPage({
             onClick={() => onSelectSubTab('materi')}
             className={`min-h-[44px] px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors ${
               activeSubTab === 'materi'
-                ? 'bg-cokelat text-krem'
-                : 'text-cokelat/75 hover:text-cokelat hover:bg-white/75'
+                ? 'bg-cokelat text-krem dark:bg-[#E8C597] dark:text-[#241712]'
+                : 'text-cokelat/75 dark:text-[#D7C4B8] hover:text-cokelat dark:hover:text-[#FAF8F5] hover:bg-white/75 dark:hover:bg-[#2A201C]'
             }`}
           >
             <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -95,7 +95,7 @@ export function MateriPage({
             className={`min-h-[44px] px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors ${
               activeSubTab === 'sku'
                 ? 'bg-hijau text-krem'
-                : 'text-cokelat/75 hover:text-cokelat hover:bg-white/75'
+                : 'text-cokelat/75 dark:text-[#D7C4B8] hover:text-cokelat dark:hover:text-[#FAF8F5] hover:bg-white/75 dark:hover:bg-[#2A201C]'
             }`}
           >
             <CheckSquare className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -104,7 +104,7 @@ export function MateriPage({
         </div>
 
         {activeSubTab === 'materi' ? (
-          <div className="flex flex-wrap items-center gap-1.5 p-1 bg-krem rounded-xl border border-khaki/25">
+          <div className="flex flex-wrap items-center gap-1.5 p-1 bg-krem dark:bg-[#1B1310] rounded-xl border border-khaki/25 dark:border-[#3E2D26]">
             {CATEGORIES.map((category) => {
               const active = selectedCategory === category;
               return (
@@ -114,8 +114,8 @@ export function MateriPage({
                   onClick={() => setSelectedCategory(category)}
                   className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
                     active
-                      ? 'bg-cokelat text-krem'
-                      : 'text-cokelat/75 hover:text-cokelat hover:bg-white/75'
+                      ? 'bg-cokelat text-krem dark:bg-[#E8C597] dark:text-[#241712]'
+                      : 'text-cokelat/75 dark:text-[#D7C4B8] hover:text-cokelat dark:hover:text-[#FAF8F5] hover:bg-white/75 dark:hover:bg-[#2A201C]'
                   }`}
                 >
                   {category}
@@ -124,7 +124,7 @@ export function MateriPage({
             })}
           </div>
         ) : (
-          <div className="h-2.5 w-full rounded-full bg-khaki/25 overflow-hidden">
+          <div className="h-2.5 w-full rounded-full bg-khaki/25 dark:bg-[#3E2D26] overflow-hidden">
             <div
               className="h-full rounded-full bg-hijau transition-all duration-300"
               style={{ width: `${skuPercent}%` }}
@@ -140,24 +140,24 @@ export function MateriPage({
             return (
               <article
                 key={item.id}
-                className="bg-white border border-khaki/30 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4"
+                className="bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4"
               >
                 <div className="space-y-2.5">
-                  <div className="flex items-center justify-between gap-2 text-xs text-cokelat/75">
+                  <div className="flex items-center justify-between gap-2 text-xs text-cokelat/75 dark:text-[#B8A39B]">
                     <span className="flex items-center gap-1.5">
-                      <BookOpen className="w-3.5 h-3.5 text-hijau shrink-0" aria-hidden="true" />
+                      <BookOpen className="w-3.5 h-3.5 text-hijau dark:text-[#81C784] shrink-0" aria-hidden="true" />
                       <span>{item.category}</span>
                     </span>
                     <span className="tabular-nums">{item.duration}</span>
                   </div>
 
-                  <h2 className="font-display text-base sm:text-lg font-bold text-cokelat">
+                  <h2 className="font-display text-base sm:text-lg font-bold text-cokelat dark:text-[#F5EFE8]">
                     {item.title}
                   </h2>
-                  <p className="text-sm text-cokelat/80 leading-relaxed">{item.summary}</p>
+                  <p className="text-sm text-cokelat/80 dark:text-[#D7C4B8] leading-relaxed">{item.summary}</p>
 
                   {isExpanded && (
-                    <ul className="pt-3 mt-3 border-t border-khaki/25 space-y-2 text-sm text-cokelat/85 list-disc pl-4">
+                    <ul className="pt-3 mt-3 border-t border-khaki/25 dark:border-[#3E2D26] space-y-2 text-sm text-cokelat/85 dark:text-[#E8D8CC] list-disc pl-4">
                       {item.points.map((point, idx) => (
                         <li key={idx} className="leading-relaxed">
                           {point}
@@ -167,7 +167,7 @@ export function MateriPage({
                   )}
                 </div>
 
-                <div className="pt-3 border-t border-khaki/25 flex items-center justify-between gap-2">
+                <div className="pt-3 border-t border-khaki/25 dark:border-[#3E2D26] flex items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => onToggleMateriComplete(item.id)}
@@ -175,7 +175,7 @@ export function MateriPage({
                     className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap ${
                       item.completed
                         ? 'bg-hijau text-krem hover:bg-hijau/90'
-                        : 'bg-krem text-cokelat border border-khaki/35 hover:bg-khaki/20'
+                        : 'bg-krem dark:bg-[#1B1310] text-cokelat dark:text-[#F5EFE8] border border-khaki/35 dark:border-[#3E2D26] hover:bg-khaki/20'
                     }`}
                   >
                     <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -185,7 +185,7 @@ export function MateriPage({
                   <button
                     type="button"
                     onClick={() => setExpandedId(isExpanded ? '' : item.id)}
-                    className="min-h-[44px] px-3.5 py-2 rounded-xl bg-krem hover:bg-khaki/20 text-cokelat text-xs font-semibold transition-colors flex items-center gap-1 whitespace-nowrap"
+                    className="min-h-[44px] px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] hover:bg-khaki/20 text-cokelat dark:text-[#F5EFE8] text-xs font-semibold transition-colors flex items-center gap-1 whitespace-nowrap"
                   >
                     <span>{isExpanded ? 'Tutup' : 'Ringkasan'}</span>
                     {isExpanded ? (
@@ -200,20 +200,20 @@ export function MateriPage({
           })}
         </div>
       ) : (
-        <div className="bg-white border border-khaki/30 rounded-2xl divide-y divide-khaki/25 overflow-hidden">
+        <div className="bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] rounded-2xl divide-y divide-khaki/25 dark:divide-[#3E2D26] overflow-hidden">
           {skuList.map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => onToggleSku(item.id)}
               aria-pressed={item.achieved}
-              className="w-full min-h-[64px] p-4 sm:p-5 text-left flex items-start gap-4 hover:bg-krem/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-hijau"
+              className="w-full min-h-[64px] p-4 sm:p-5 text-left flex items-start gap-4 hover:bg-krem/70 dark:hover:bg-[#2C211D] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-hijau"
             >
               <span
                 className={`mt-0.5 w-6 h-6 rounded-lg border flex items-center justify-center shrink-0 transition-colors ${
                   item.achieved
                     ? 'bg-hijau border-hijau text-krem'
-                    : 'bg-white border-khaki/60 text-transparent'
+                    : 'bg-white dark:bg-[#1B1310] border-khaki/60 dark:border-[#4A372F] text-transparent'
                 }`}
                 aria-hidden="true"
               >
@@ -221,17 +221,17 @@ export function MateriPage({
               </span>
 
               <div className="min-w-0 flex-1 space-y-1">
-                <div className="flex flex-wrap items-center gap-2 text-xs text-cokelat/75">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-cokelat/75 dark:text-[#B8A39B]">
                   <span className="font-mono font-semibold tabular-nums">Butir {item.number}</span>
                   <span aria-hidden="true">·</span>
                   <span>{item.category}</span>
                   <span aria-hidden="true">·</span>
-                  <span className={item.achieved ? 'font-semibold text-hijau' : 'text-cokelat/70'}>
+                  <span className={item.achieved ? 'font-semibold text-hijau dark:text-[#81C784]' : 'text-cokelat/70 dark:text-[#B8A39B]'}>
                     {item.achieved ? 'Tercapai' : 'Belum Tercapai'}
                   </span>
                 </div>
-                <p className="font-display font-semibold text-base text-cokelat">{item.title}</p>
-                <p className="text-sm text-cokelat/80 leading-relaxed">{item.requirement}</p>
+                <p className="font-display font-semibold text-base text-cokelat dark:text-[#F5EFE8]">{item.title}</p>
+                <p className="text-sm text-cokelat/80 dark:text-[#D7C4B8] leading-relaxed">{item.requirement}</p>
               </div>
             </button>
           ))}

@@ -25,7 +25,7 @@ export function BottomNav({ activeTab, onSelectTab }: BottomNavProps) {
   return (
     <nav
       aria-label="Navigasi utama"
-      className="fixed bottom-0 left-0 right-0 z-40 h-16 bg-white/95 backdrop-blur-md border-t border-khaki/30"
+      className="fixed bottom-0 left-0 right-0 z-40 h-16 bg-white/95 dark:bg-[#221814]/95 backdrop-blur-md border-t border-[#A1887F]/30 dark:border-[#3E2D26]"
     >
       <div className="max-w-3xl mx-auto h-full grid grid-cols-5 items-center px-1 sm:px-4">
         {NAV_ITEMS.map((item) => {
@@ -38,10 +38,10 @@ export function BottomNav({ activeTab, onSelectTab }: BottomNavProps) {
               type="button"
               onClick={() => onSelectTab(item.id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`min-h-[44px] h-full flex flex-col items-center justify-center gap-1 px-1 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-hijau ${
+              className={`min-h-[44px] h-full flex flex-col items-center justify-center gap-1 px-1 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#4E342E] ${
                 isActive
-                  ? 'text-hijau font-semibold'
-                  : 'text-cokelat/65 hover:text-cokelat font-medium'
+                  ? 'text-[#4E342E] dark:text-[#F5EFE8] font-semibold'
+                  : 'text-[#4E342E]/60 dark:text-[#B8A39B] hover:text-[#4E342E] dark:hover:text-[#FAF8F5] font-medium'
               }`}
             >
               <Icon
@@ -56,7 +56,9 @@ export function BottomNav({ activeTab, onSelectTab }: BottomNavProps) {
               <span
                 aria-hidden="true"
                 className={`h-0.5 w-6 rounded-full transition-opacity duration-150 ${
-                  isActive ? 'bg-hijau opacity-100' : 'opacity-0'
+                  isActive
+                    ? 'bg-[#4E342E] dark:bg-[#D7B38C] opacity-100'
+                    : 'opacity-0'
                 }`}
               />
             </button>

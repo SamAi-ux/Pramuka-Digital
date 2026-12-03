@@ -1,4 +1,5 @@
 import {
+  AppSettings,
   AuthSession,
   DailyCheckinState,
   GudepProfile,
@@ -86,6 +87,12 @@ export const INITIAL_AUTH_SESSION: AuthSession = {
   hasCompletedBiodata: false,
   loginMethod: 'manual',
   email: '',
+};
+
+export const INITIAL_APP_SETTINGS: AppSettings = {
+  theme: 'light',
+  soundEnabled: true,
+  notificationsEnabled: true,
 };
 
 export const INITIAL_CHECKIN_STATE: DailyCheckinState = {
@@ -362,12 +369,23 @@ export const INITIAL_LAB_TASKS: LabTaskItem[] = [
   },
 ];
 
+export function createFutureIsoTimestamp(hoursFromNow: number): string {
+  return new Date(Date.now() + hoursFromNow * 60 * 60 * 1000).toISOString();
+}
+
+export const NATIONAL_SCOUT_NEWS_URL =
+  'https://www.google.com/search?q=Berita+Pramuka+Nasional+Terkini';
+
 export const INITIAL_INSTITUTION_CONFIG: InstitutionConfig = {
   namaPramukaKhusus: 'Pramuka Rajawali 04.012',
   namaGudep: 'SMPN 1 Nusantara',
   nomorGudep: '04.012',
   kota: 'Kota Bogor',
   pinAkses: '04012',
+  pengumumanJudul: 'Pengumuman Khusus Pembina',
+  pengumumanIsi:
+    'Bawa peralatan P3K, tali pramuka 5 meter, dan buku SKU untuk latihan rutin hari Sabtu pukul 14.30 WIB.',
+  pengumumanExpiresAt: createFutureIsoTimestamp(24),
   materi: [
     {
       id: 'inst-mat-1',

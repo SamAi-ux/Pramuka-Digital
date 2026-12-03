@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AdsterraBanner } from './components/AdsterraBanner';
 import { BottomNav } from './components/BottomNav';
 import { Header } from './components/Header';
+import { SidebarMenu } from './components/SidebarMenu';
 import {
+  createFutureIsoTimestamp,
   getLocalDateKey,
+  INITIAL_APP_SETTINGS,
   INITIAL_AUTH_SESSION,
   INITIAL_CHECKIN_STATE,
   INITIAL_GUDEP_PROFILE,
@@ -23,6 +26,7 @@ import { LoginPage } from './pages/LoginPage';
 import { MateriPage } from './pages/MateriPage';
 import { ProfilPage } from './pages/ProfilPage';
 import {
+  AppSettings,
   AuthSession,
   DailyCheckinState,
   GudepProfile,
@@ -32,6 +36,7 @@ import {
   LabToolKey,
   MateriItem,
   MateriSubTab,
+  NotificationItem,
   SkuItem,
   TabKey,
   UserProfile,
@@ -43,6 +48,8 @@ const STORAGE_KEYS = {
   gudep: 'pramuka_digital_gudep_v3',
   institution: 'pramuka_digital_institution_v1',
   institutionMode: 'pramuka_digital_inst_mode_v1',
+  settings: 'pramuka_digital_settings_v1',
+  notifRead: 'pramuka_digital_notif_read_v1',
   checkin: 'pramuka_digital_checkin_v3',
   materi: 'pramuka_digital_materi_v2',
   sku: 'pramuka_digital_sku_v2',
@@ -71,11 +78,18 @@ function saveToStorage<T>(key: string, value: T): boolean {
   }
 }
 
+function getAnnouncementRemainingSeconds(expiresAtIso: string): number {
+  const target = Date.parse(expiresAtIso);
+  if (Number.isNaN(target)) return 0;
+  return Math.max(0, Math.floor((target - Date.now()) / 1000));
+}
+
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabKey>('beranda');
   const [materiSubTab, setMateriSubTab] = useState<MateriSubTab>('materi');
   const [activeLabTool, setActiveLabTool] = useState<LabToolKey>('kompas');
   const [isAdminViewOpen, setIsAdminViewOpen] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [storageNotice, setStorageNotice] = useState('');
 
   const [authSession, setAuthSession] = useState<AuthSession>(() => ({
@@ -93,16 +107,41 @@ export default function App() {
     ...loadFromStorage<Partial<GudepProfile>>(STORAGE_KEYS.gudep, INITIAL_GUDEP_PROFILE),
   }));
 
-  const [institution, setInstitution] = useState<InstitutionConfig>(() => ({
-    ...INITIAL_INSTITUTION_CONFIG,
-    ...loadFromStorage<Partial<InstitutionConfig>>(
+  const [institution, setInstitution] = useState<InstitutionConfig>(() => {
+    const loaded = loadFromStorage<Partial<InstitutionConfig>>(
       STORAGE_KEYS.institution,
       INITIAL_INSTITUTION_CONFIG
-    ),
-  }));
+    );
+    return {
+      ...INITIAL_INSTITUTION_CONFIG,
+      ...loaded,
+      pengumumanJudul:
+        loaded.pengumumanJudul || INITIAL_INSTITUTION_CONFIG.pengumumanJudul,
+      pengumumanIsi:
+        loaded.pengumumanIsi || INITIAL_INSTITUTION_CONFIG.pengumumanIsi,
+      pengumumanExpiresAt:
+        loaded.pengumumanExpiresAt || createFutureIsoTimestamp(24),
+    };
+  });
 
   const [isInstitutionMode, setIsInstitutionMode] = useState<boolean>(() =>
     loadFromStorage<boolean>(STORAGE_KEYS.institutionMode, false)
+  );
+
+  const [appSettings, setAppSettings] = useState<AppSettings>(() => ({
+    ...INITIAL_APP_SETTINGS,
+    ...loadFromStorage<Partial<AppSettings>>(
+      STORAGE_KEYS.settings,
+      INITIAL_APP_SETTINGS
+    ),
+  }));
+
+  const [notificationsRead, setNotificationsRead] = useState<boolean>(() =>
+    loadFromStorage<boolean>(STORAGE_KEYS.notifRead, false)
+  );
+
+  const [remainingSeconds, setRemainingSeconds] = useState<number>(() =>
+    getAnnouncementRemainingSeconds(institution.pengumumanExpiresAt)
   );
 
   const [checkin, setCheckin] = useState<DailyCheckinState>(() => ({
@@ -157,6 +196,17 @@ export default function App() {
   }, [isInstitutionMode]);
 
   useEffect(() => {
+    saveToStorage(STORAGE_KEYS.settings, appSettings);
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.toggle('dark', appSettings.theme === 'dark');
+    }
+  }, [appSettings]);
+
+  useEffect(() => {
+    saveToStorage(STORAGE_KEYS.notifRead, notificationsRead);
+  }, [notificationsRead]);
+
+  useEffect(() => {
     saveToStorage(STORAGE_KEYS.checkin, checkin);
   }, [checkin]);
 
@@ -176,12 +226,73 @@ export default function App() {
     saveToStorage(STORAGE_KEYS.labTasks, labTasks);
   }, [labTasks]);
 
+  // Timer otomatis mengakhiri Tampilan Khusus & Kartu Pembina setelah batas waktu berakhir
+  useEffect(() => {
+    const syncExpiry = () => {
+      const secs = getAnnouncementRemainingSeconds(institution.pengumumanExpiresAt);
+      setRemainingSeconds(secs);
+      if (isInstitutionMode && secs <= 0) {
+        setIsInstitutionMode(false);
+      }
+    };
+
+    syncExpiry();
+    if (!isInstitutionMode) return;
+
+    const timer = window.setInterval(syncExpiry, 1000);
+    return () => window.clearInterval(timer);
+  }, [isInstitutionMode, institution.pengumumanExpiresAt]);
+
   const isPembina = isPembinaTingkatan(user.tingkatan);
-  const effectiveInstitutionMode = isInstitutionMode && !isPembina;
+  const effectiveInstitutionMode = isInstitutionMode && remainingSeconds > 0;
 
   const activeMateriList = effectiveInstitutionMode ? institution.materi : materiList;
   const activeKegiatanList = effectiveInstitutionMode ? institution.kegiatan : kegiatanList;
   const activeLabTasks = effectiveInstitutionMode ? institution.labTasks : labTasks;
+
+  const notifications: NotificationItem[] = useMemo(() => {
+    const items: NotificationItem[] = [];
+    if (effectiveInstitutionMode) {
+      items.push({
+        id: 'notif-pembina',
+        title: institution.pengumumanJudul || 'Pengumuman Khusus Pembina',
+        detail: institution.pengumumanIsi,
+        timeLabel: 'Aktif',
+        read: notificationsRead,
+      });
+    }
+    const nextAgenda = activeKegiatanList.find((k) => k.status !== 'Selesai');
+    if (nextAgenda) {
+      items.push({
+        id: `notif-${nextAgenda.id}`,
+        title: `Agenda: ${nextAgenda.title}`,
+        detail: `${nextAgenda.date} · ${nextAgenda.location}`,
+        timeLabel: nextAgenda.status,
+        read: notificationsRead,
+      });
+    }
+    const todayKey = getLocalDateKey();
+    if (checkin.lastCheckinDate !== todayKey) {
+      items.push({
+        id: 'notif-checkin',
+        title: 'Check-in Latihan Harian Tersedia',
+        detail: 'Klaim +10 poin hari ini di Beranda sebelum berganti hari.',
+        timeLabel: 'Hari ini',
+        read: notificationsRead,
+      });
+    }
+    return items;
+  }, [
+    effectiveInstitutionMode,
+    institution.pengumumanJudul,
+    institution.pengumumanIsi,
+    activeKegiatanList,
+    checkin.lastCheckinDate,
+    notificationsRead,
+  ]);
+
+  const hasUnreadNotifications =
+    appSettings.notificationsEnabled && notifications.some((n) => !n.read);
 
   const handleSelectTab = (tab: TabKey) => {
     setIsAdminViewOpen(false);
@@ -297,8 +408,6 @@ export default function App() {
         nomorGudep: updated.nomorGudep || prev.nomorGudep,
         namaPangkalan: updated.asalSekolah || prev.namaPangkalan,
       }));
-    } else {
-      setIsInstitutionMode(false);
     }
   };
 
@@ -311,12 +420,30 @@ export default function App() {
     });
   };
 
-  const handleActivateInstitution = (pin: string): boolean => {
-    if (pin.trim() && pin.trim() === institution.pinAkses.trim()) {
-      setIsInstitutionMode(true);
-      return true;
+  const handleActivateInstitution = (
+    pin: string
+  ): { ok: boolean; message?: string } => {
+    const cleanPin = pin.trim();
+    if (!cleanPin || cleanPin !== institution.pinAkses.trim()) {
+      return {
+        ok: false,
+        message: 'Kode khusus Pembina salah. Periksa kembali kode dari Pembina Anda.',
+      };
     }
-    return false;
+    const secs = getAnnouncementRemainingSeconds(institution.pengumumanExpiresAt);
+    if (secs <= 0) {
+      return {
+        ok: false,
+        message:
+          'Kode benar, tetapi batas waktu Pengumuman Khusus Pembina sudah berakhir. Minta Pembina memperbarui batas waktunya.',
+      };
+    }
+    setRemainingSeconds(secs);
+    setIsInstitutionMode(true);
+    setNotificationsRead(false);
+    setActiveTab('beranda');
+    setIsAdminViewOpen(false);
+    return { ok: true };
   };
 
   const handleCompleteAuth = (nextSession: AuthSession, nextUser: UserProfile) => {
@@ -342,6 +469,7 @@ export default function App() {
     }));
     setIsAdminViewOpen(false);
     setIsInstitutionMode(false);
+    setIsSidebarOpen(false);
     setActiveTab('beranda');
   };
 
@@ -358,13 +486,35 @@ export default function App() {
   const skuAchievedCount = skuList.filter((s) => s.achieved).length;
 
   return (
-    <div className="min-h-screen bg-krem text-cokelat flex flex-col">
+    <div className="min-h-screen bg-[#FAF8F5] dark:bg-[#181210] text-[#4E342E] dark:text-[#F5EFE8] flex flex-col transition-colors">
       <Header
         user={user}
         gudep={gudep}
         institution={institution}
         isInstitutionMode={effectiveInstitutionMode}
+        hasUnreadNotifications={hasUnreadNotifications}
+        onOpenMenu={() => setIsSidebarOpen(true)}
         onOpenProfile={() => handleSelectTab('profil')}
+      />
+
+      <SidebarMenu
+        isOpen={isSidebarOpen}
+        user={user}
+        institution={institution}
+        isInstitutionMode={effectiveInstitutionMode}
+        checkin={checkin}
+        materiList={activeMateriList}
+        skuList={skuList}
+        labTasks={activeLabTasks}
+        settings={appSettings}
+        notifications={notifications}
+        onClose={() => setIsSidebarOpen(false)}
+        onOpenAccountSettings={() => handleSelectTab('profil')}
+        onActivateInstitution={handleActivateInstitution}
+        onExitInstitution={() => setIsInstitutionMode(false)}
+        onUpdateSettings={setAppSettings}
+        onMarkNotificationsRead={() => setNotificationsRead(true)}
+        onLogout={handleLogout}
       />
 
       <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-24">
@@ -374,6 +524,7 @@ export default function App() {
             gudep={gudep}
             institution={institution}
             isInstitutionMode={effectiveInstitutionMode}
+            remainingSeconds={remainingSeconds}
             checkin={checkin}
             skuList={skuList}
             kegiatanList={activeKegiatanList}
@@ -381,6 +532,7 @@ export default function App() {
             onOpenLabTool={handleOpenLabTool}
             onOpenSkuInMateri={handleOpenSkuInMateri}
             onClaimDailyCheckin={handleClaimDailyCheckin}
+            onExitInstitution={() => setIsInstitutionMode(false)}
           />
         )}
         {activeTab === 'kegiatan' && (
@@ -395,6 +547,7 @@ export default function App() {
             labTasks={activeLabTasks}
             isInstitutionMode={effectiveInstitutionMode}
             institutionName={institution.namaPramukaKhusus}
+            soundEnabled={appSettings.soundEnabled}
             onSelectTool={setActiveLabTool}
             onToggleLabTask={handleToggleLabTask}
           />

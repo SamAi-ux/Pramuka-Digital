@@ -26,6 +26,7 @@ interface LabPageProps {
   labTasks: LabTaskItem[];
   isInstitutionMode: boolean;
   institutionName: string;
+  soundEnabled?: boolean;
   onSelectTool: (tool: LabToolKey) => void;
   onToggleLabTask: (id: string) => void;
 }
@@ -94,6 +95,7 @@ export function LabPage({
   labTasks,
   isInstitutionMode,
   institutionName,
+  soundEnabled = true,
   onSelectTool,
   onToggleLabTask,
 }: LabPageProps) {
@@ -182,7 +184,7 @@ export function LabPage({
   };
 
   const playMorseAudio = () => {
-    if (isPlayingMorse || !morseOutput) return;
+    if (!soundEnabled || isPlayingMorse || !morseOutput) return;
     const AudioCtx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -236,13 +238,13 @@ export function LabPage({
   return (
     <div className="space-y-4">
       {/* Header & 5-Tool Switcher */}
-      <section className="rounded-2xl bg-white border border-khaki/30 p-4 sm:p-5 space-y-4">
+      <section className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-4 sm:p-5 space-y-4">
         <div className="space-y-1">
-          <p className="text-xs font-medium text-hijau">
+          <p className="text-xs font-medium text-hijau dark:text-[#81C784]">
             {isInstitutionMode ? `Scout Lab · ${institutionName}` : 'Scout Lab · 5 Alat Praktik'}
           </p>
-          <h1 className="font-display text-2xl font-bold text-cokelat">Toolbox Kepramukaan</h1>
-          <p className="text-sm text-cokelat/80">
+          <h1 className="font-display text-2xl font-bold text-cokelat dark:text-[#F5EFE8]">Toolbox Kepramukaan</h1>
+          <p className="text-sm text-cokelat/80 dark:text-[#D7C4B8]">
             Pilih alat di bawah untuk latihan navigasi, sandi, P3K lapangan, semaphore, atau morse.
           </p>
         </div>
@@ -264,8 +266,8 @@ export function LabPage({
                 onClick={() => onSelectTool(tool.id)}
                 className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
                   isActive
-                    ? 'bg-cokelat border-cokelat text-krem'
-                    : 'bg-krem border-khaki/35 text-cokelat hover:bg-khaki/20'
+                    ? 'bg-cokelat border-cokelat text-krem dark:bg-[#E8C597] dark:border-[#E8C597] dark:text-[#241712]'
+                    : 'bg-krem dark:bg-[#1B1310] border-khaki/35 dark:border-[#3E2D26] text-cokelat dark:text-[#F5EFE8] hover:bg-khaki/20'
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -278,40 +280,40 @@ export function LabPage({
 
       {/* Tool 1: Kompas */}
       {activeTool === 'kompas' && (
-        <section className="rounded-2xl bg-white border border-khaki/30 p-4 sm:p-6 space-y-5">
+        <section className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-4 sm:p-6 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
-              <h2 className="font-display text-lg font-bold text-cokelat">
+              <h2 className="font-display text-lg font-bold text-cokelat dark:text-[#F5EFE8]">
                 Simulator Kompas & Azimut
               </h2>
-              <p className="text-xs text-cokelat/75">
+              <p className="text-xs text-cokelat/75 dark:text-[#B8A39B]">
                 Tentukan arah mata angin dan hitung back azimuth secara langsung
               </p>
             </div>
-            <span className="font-mono text-xs font-semibold text-hijau tabular-nums">
+            <span className="font-mono text-xs font-semibold text-hijau dark:text-[#81C784] tabular-nums">
               Back Azimuth: {backAzimuth}°
             </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
-            <div className="md:col-span-5 flex flex-col items-center justify-center rounded-2xl bg-krem border border-khaki/30 p-6">
-              <div className="relative w-40 h-40 rounded-full border-2 border-cokelat/35 bg-white flex items-center justify-center">
-                <span className="absolute top-2 text-xs font-bold text-merah">U</span>
-                <span className="absolute bottom-2 text-xs font-semibold text-cokelat/70">S</span>
-                <span className="absolute right-2.5 text-xs font-semibold text-cokelat/70">T</span>
-                <span className="absolute left-2.5 text-xs font-semibold text-cokelat/70">B</span>
+            <div className="md:col-span-5 flex flex-col items-center justify-center rounded-2xl bg-krem dark:bg-[#1B1310] border border-khaki/30 dark:border-[#3E2D26] p-6">
+              <div className="relative w-40 h-40 rounded-full border-2 border-cokelat/35 dark:border-[#5D4339] bg-white dark:bg-[#241B18] flex items-center justify-center">
+                <span className="absolute top-2 text-xs font-bold text-merah dark:text-[#F28B82]">U</span>
+                <span className="absolute bottom-2 text-xs font-semibold text-cokelat/70 dark:text-[#B8A39B]">S</span>
+                <span className="absolute right-2.5 text-xs font-semibold text-cokelat/70 dark:text-[#B8A39B]">T</span>
+                <span className="absolute left-2.5 text-xs font-semibold text-cokelat/70 dark:text-[#B8A39B]">B</span>
                 <div
                   className="w-2 h-24 flex flex-col items-center transition-transform duration-150"
                   style={{ transform: `rotate(${bearing}deg)` }}
                 >
                   <div className="w-2.5 h-12 bg-merah rounded-t-full" />
-                  <div className="w-2.5 h-12 bg-cokelat rounded-b-full" />
+                  <div className="w-2.5 h-12 bg-cokelat dark:bg-[#E8C597] rounded-b-full" />
                 </div>
               </div>
-              <p className="font-mono text-3xl font-bold text-cokelat tabular-nums mt-4">
+              <p className="font-mono text-3xl font-bold text-cokelat dark:text-[#F5EFE8] tabular-nums mt-4">
                 {bearing}°
               </p>
-              <p className="text-sm font-semibold text-hijau mt-0.5">
+              <p className="text-sm font-semibold text-hijau dark:text-[#81C784] mt-0.5">
                 {getDirectionLabel(bearing)}
               </p>
             </div>
@@ -320,7 +322,7 @@ export function LabPage({
               <div>
                 <label
                   htmlFor="kompas-slider"
-                  className="flex items-center justify-between text-xs font-medium text-cokelat/80 mb-2"
+                  className="flex items-center justify-between text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-2"
                 >
                   <span>Geser Sudut Azimut</span>
                   <span className="font-mono tabular-nums">{bearing}° / 359°</span>
@@ -337,7 +339,9 @@ export function LabPage({
               </div>
 
               <div className="space-y-2">
-                <p className="text-xs font-medium text-cokelat/80">Pintasan 8 Arah Mata Angin</p>
+                <p className="text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF]">
+                  Pintasan 8 Arah Mata Angin
+                </p>
                 <div className="grid grid-cols-4 gap-2">
                   {COMPASS_PRESETS.map((preset) => (
                     <button
@@ -347,7 +351,7 @@ export function LabPage({
                       className={`min-h-[44px] rounded-xl border text-xs font-semibold tabular-nums transition-colors ${
                         bearing === preset.deg
                           ? 'bg-hijau border-hijau text-krem'
-                          : 'bg-krem border-khaki/30 text-cokelat hover:bg-khaki/20'
+                          : 'bg-krem dark:bg-[#1B1310] border-khaki/30 dark:border-[#3E2D26] text-cokelat dark:text-[#F5EFE8] hover:bg-khaki/20'
                       }`}
                     >
                       {preset.label} ({preset.deg}°)
@@ -362,26 +366,26 @@ export function LabPage({
 
       {/* Tool 2: Sandi Geser */}
       {activeTool === 'sandi' && (
-        <section className="rounded-2xl bg-white border border-khaki/30 p-4 sm:p-6 space-y-4">
+        <section className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-4 sm:p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-              <h2 className="font-display text-lg font-bold text-cokelat">
+              <h2 className="font-display text-lg font-bold text-cokelat dark:text-[#F5EFE8]">
                 Sandi Geser (AN / Caesar)
               </h2>
-              <p className="text-xs text-cokelat/75">
+              <p className="text-xs text-cokelat/75 dark:text-[#B8A39B]">
                 Enkripsi atau dekripsi pesan regu dengan pergeseran alfabet 1–25 (default geser 13 =
                 Sandi AN)
               </p>
             </div>
 
-            <div className="flex items-center gap-1 p-1 rounded-xl bg-krem border border-khaki/30 self-start">
+            <div className="flex items-center gap-1 p-1 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/30 dark:border-[#3E2D26] self-start">
               <button
                 type="button"
                 onClick={() => setSandiMode('encode')}
                 className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                   sandiMode === 'encode'
-                    ? 'bg-cokelat text-krem'
-                    : 'text-cokelat/75 hover:text-cokelat'
+                    ? 'bg-cokelat text-krem dark:bg-[#E8C597] dark:text-[#241712]'
+                    : 'text-cokelat/75 dark:text-[#B8A39B] hover:text-cokelat dark:hover:text-[#F5EFE8]'
                 }`}
               >
                 Sandi (Encode)
@@ -391,8 +395,8 @@ export function LabPage({
                 onClick={() => setSandiMode('decode')}
                 className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                   sandiMode === 'decode'
-                    ? 'bg-cokelat text-krem'
-                    : 'text-cokelat/75 hover:text-cokelat'
+                    ? 'bg-cokelat text-krem dark:bg-[#E8C597] dark:text-[#241712]'
+                    : 'text-cokelat/75 dark:text-[#B8A39B] hover:text-cokelat dark:hover:text-[#F5EFE8]'
                 }`}
               >
                 Baca (Decode)
@@ -402,7 +406,10 @@ export function LabPage({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
-              <label htmlFor="sandi-input" className="block text-xs font-medium text-cokelat/80 mb-1.5">
+              <label
+                htmlFor="sandi-input"
+                className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1.5"
+              >
                 Teks Pesan
               </label>
               <input
@@ -412,12 +419,15 @@ export function LabPage({
                 value={sandiInput}
                 onChange={(e) => setSandiInput(e.target.value)}
                 placeholder="Ketik pesan rahasia regu..."
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem border border-khaki/35 text-sm text-cokelat focus:outline-none focus:border-hijau"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
               />
             </div>
 
             <div>
-              <label htmlFor="sandi-shift" className="block text-xs font-medium text-cokelat/80 mb-1.5">
+              <label
+                htmlFor="sandi-shift"
+                className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1.5"
+              >
                 Nilai Geser (1–25)
               </label>
               <input
@@ -430,7 +440,7 @@ export function LabPage({
                   const val = Math.max(1, Math.min(25, Number(e.target.value) || 1));
                   setSandiShift(val);
                 }}
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem border border-khaki/35 text-sm font-mono text-cokelat tabular-nums focus:outline-none focus:border-hijau"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] text-sm font-mono text-cokelat dark:text-[#F5EFE8] tabular-nums focus:outline-none focus:border-hijau"
               />
             </div>
           </div>
@@ -449,7 +459,7 @@ export function LabPage({
                 className={`min-h-[36px] px-3 py-1 rounded-xl border text-xs font-medium transition-colors ${
                   sandiShift === preset.value
                     ? 'bg-hijau border-hijau text-krem'
-                    : 'bg-krem border-khaki/30 text-cokelat hover:bg-khaki/20'
+                    : 'bg-krem dark:bg-[#1B1310] border-khaki/30 dark:border-[#3E2D26] text-cokelat dark:text-[#F5EFE8] hover:bg-khaki/20'
                 }`}
               >
                 {preset.label}
@@ -457,7 +467,7 @@ export function LabPage({
             ))}
           </div>
 
-          <div className="rounded-2xl bg-cokelat text-krem p-4 sm:p-5 space-y-2.5">
+          <div className="rounded-2xl bg-cokelat dark:bg-[#1A110E] border border-transparent dark:border-[#4A352D] text-krem p-4 sm:p-5 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs text-krem/75">
                 Hasil ({sandiMode === 'encode' ? `A → ${shiftText('A', sandiShift)}` : `Decode -${sandiShift}`})
@@ -480,12 +490,12 @@ export function LabPage({
 
       {/* Tool 3: P3K */}
       {activeTool === 'p3k' && (
-        <section className="rounded-2xl bg-white border border-khaki/30 p-4 sm:p-6 space-y-4">
+        <section className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-4 sm:p-6 space-y-4">
           <div className="space-y-1">
-            <h2 className="font-display text-lg font-bold text-cokelat">
+            <h2 className="font-display text-lg font-bold text-cokelat dark:text-[#F5EFE8]">
               Panduan Cepat P3K Lapangan
             </h2>
-            <p className="text-xs text-cokelat/75">
+            <p className="text-xs text-cokelat/75 dark:text-[#B8A39B]">
               Pilih kondisi darurat untuk melihat langkah pertolongan pertama dan daftar cek
             </p>
           </div>
@@ -500,8 +510,8 @@ export function LabPage({
                   onClick={() => setSelectedP3kId(scenario.id)}
                   className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs font-semibold text-left transition-colors ${
                     active
-                      ? 'bg-cokelat border-cokelat text-krem'
-                      : 'bg-krem border-khaki/30 text-cokelat hover:bg-khaki/20'
+                      ? 'bg-cokelat border-cokelat text-krem dark:bg-[#E8C597] dark:border-[#E8C597] dark:text-[#241712]'
+                      : 'bg-krem dark:bg-[#1B1310] border-khaki/30 dark:border-[#3E2D26] text-cokelat dark:text-[#F5EFE8] hover:bg-khaki/20'
                   }`}
                 >
                   {scenario.title}
@@ -510,10 +520,12 @@ export function LabPage({
             })}
           </div>
 
-          <div className="rounded-2xl bg-krem border border-khaki/30 p-4 space-y-3">
+          <div className="rounded-2xl bg-krem dark:bg-[#1B1310] border border-khaki/30 dark:border-[#3E2D26] p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="font-display font-bold text-base text-cokelat">{activeP3k.title}</h3>
-              <span className="text-xs font-semibold text-hijau whitespace-nowrap">
+              <h3 className="font-display font-bold text-base text-cokelat dark:text-[#F5EFE8]">
+                {activeP3k.title}
+              </h3>
+              <span className="text-xs font-semibold text-hijau dark:text-[#81C784] whitespace-nowrap">
                 {activeP3k.urgency}
               </span>
             </div>
@@ -527,19 +539,25 @@ export function LabPage({
                     key={stepKey}
                     type="button"
                     onClick={() => toggleP3kStep(stepKey)}
-                    className="w-full min-h-[44px] p-3 rounded-xl bg-white border border-khaki/25 text-left flex items-start gap-3 hover:border-hijau/45 transition-colors"
+                    className="w-full min-h-[44px] p-3 rounded-xl bg-white dark:bg-[#241B18] border border-khaki/25 dark:border-[#3E2D26] text-left flex items-start gap-3 hover:border-hijau/45 transition-colors"
                   >
                     <span
                       className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${
                         done
                           ? 'bg-hijau border-hijau text-krem'
-                          : 'bg-krem border-khaki/50 text-transparent'
+                          : 'bg-krem dark:bg-[#1B1310] border-khaki/50 dark:border-[#5D4339] text-transparent'
                       }`}
                       aria-hidden="true"
                     >
                       <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                     </span>
-                    <span className={`text-sm leading-relaxed ${done ? 'text-cokelat/60 line-through' : 'text-cokelat'}`}>
+                    <span
+                      className={`text-sm leading-relaxed ${
+                        done
+                          ? 'text-cokelat/60 dark:text-[#9D877E] line-through'
+                          : 'text-cokelat dark:text-[#F5EFE8]'
+                      }`}
+                    >
                       {step}
                     </span>
                   </button>
@@ -547,7 +565,7 @@ export function LabPage({
               })}
             </div>
 
-            <div className="rounded-xl bg-merah/10 border border-merah/30 p-3 flex items-start gap-2.5 text-xs text-merah">
+            <div className="rounded-xl bg-merah/10 border border-merah/30 p-3 flex items-start gap-2.5 text-xs text-merah dark:text-[#F28B82]">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
               <p className="font-medium leading-relaxed">{activeP3k.warning}</p>
             </div>
@@ -557,13 +575,13 @@ export function LabPage({
 
       {/* Tool 4: Semaphore */}
       {activeTool === 'semaphore' && (
-        <section className="rounded-2xl bg-white border border-khaki/30 p-4 sm:p-6 space-y-4">
+        <section className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-4 sm:p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-              <h2 className="font-display text-lg font-bold text-cokelat">
+              <h2 className="font-display text-lg font-bold text-cokelat dark:text-[#F5EFE8]">
                 Peraga Isyarat Semaphore
               </h2>
-              <p className="text-xs text-cokelat/75">
+              <p className="text-xs text-cokelat/75 dark:text-[#B8A39B]">
                 Ketuk huruf atau putar kata untuk melihat posisi bendera tangan kanan & kiri
               </p>
             </div>
@@ -581,17 +599,17 @@ export function LabPage({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-            <div className="md:col-span-5 rounded-2xl bg-krem border border-khaki/30 p-4 flex flex-col items-center">
+            <div className="md:col-span-5 rounded-2xl bg-krem dark:bg-[#1B1310] border border-khaki/30 dark:border-[#3E2D26] p-4 flex flex-col items-center">
               <svg
                 viewBox="0 0 200 150"
                 className="w-48 h-36"
                 role="img"
                 aria-label={`Posisi bendera Semaphore untuk huruf ${currentSemaphoreLetter}`}
               >
-                <circle cx="100" cy="40" r="12" fill="#4E342E" />
-                <rect x="89" y="55" width="22" height="44" rx="8" fill="#4E342E" />
-                <line x1="95" y1="99" x2="90" y2="136" stroke="#4E342E" strokeWidth="6" strokeLinecap="round" />
-                <line x1="105" y1="99" x2="110" y2="136" stroke="#4E342E" strokeWidth="6" strokeLinecap="round" />
+                <circle cx="100" cy="40" r="12" fill="#6D4C41" />
+                <rect x="89" y="55" width="22" height="44" rx="8" fill="#6D4C41" />
+                <line x1="95" y1="99" x2="90" y2="136" stroke="#6D4C41" strokeWidth="6" strokeLinecap="round" />
+                <line x1="105" y1="99" x2="110" y2="136" stroke="#6D4C41" strokeWidth="6" strokeLinecap="round" />
 
                 <line
                   x1="92"
@@ -617,10 +635,10 @@ export function LabPage({
               </svg>
 
               <div className="text-center space-y-0.5">
-                <p className="font-mono text-2xl font-bold text-cokelat">
+                <p className="font-mono text-2xl font-bold text-cokelat dark:text-[#F5EFE8]">
                   Huruf {currentSemaphoreLetter}
                 </p>
-                <p className="text-xs text-cokelat/75 tabular-nums">
+                <p className="text-xs text-cokelat/75 dark:text-[#B8A39B] tabular-nums">
                   Posisi sudut: {rightHandDeg}° & {leftHandDeg}°
                 </p>
               </div>
@@ -628,7 +646,10 @@ export function LabPage({
 
             <div className="md:col-span-7 space-y-3">
               <div>
-                <label htmlFor="semaphore-word" className="block text-xs font-medium text-cokelat/80 mb-1.5">
+                <label
+                  htmlFor="semaphore-word"
+                  className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1.5"
+                >
                   Kata Latihan
                 </label>
                 <input
@@ -642,7 +663,7 @@ export function LabPage({
                     setSemaphoreWord(e.target.value);
                   }}
                   placeholder="Contoh: PRAMUKA"
-                  className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem border border-khaki/35 text-sm font-medium text-cokelat focus:outline-none focus:border-hijau"
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] text-sm font-medium text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
                 />
               </div>
 
@@ -657,8 +678,8 @@ export function LabPage({
                     }}
                     className={`min-h-[40px] min-w-[40px] px-2.5 rounded-xl font-mono text-sm font-bold border transition-colors ${
                       idx === semaphoreIndex
-                        ? 'bg-cokelat border-cokelat text-krem'
-                        : 'bg-krem border-khaki/30 text-cokelat hover:bg-khaki/20'
+                        ? 'bg-cokelat border-cokelat text-krem dark:bg-[#E8C597] dark:border-[#E8C597] dark:text-[#241712]'
+                        : 'bg-krem dark:bg-[#1B1310] border-khaki/30 dark:border-[#3E2D26] text-cokelat dark:text-[#F5EFE8] hover:bg-khaki/20'
                     }`}
                   >
                     {letter}
@@ -673,17 +694,21 @@ export function LabPage({
       {/* Tool 5: Morse */}
       {activeTool === 'morse' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <section className="lg:col-span-7 bg-white border border-khaki/30 rounded-2xl p-4 sm:p-6 space-y-4">
+          <section className="lg:col-span-7 bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] rounded-2xl p-4 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="font-display text-lg font-bold text-cokelat">Teks ke Sandi Morse</h2>
-                <p className="text-xs text-cokelat/75">Mendukung huruf A–Z dan angka 0–9</p>
+                <h2 className="font-display text-lg font-bold text-cokelat dark:text-[#F5EFE8]">
+                  Teks ke Sandi Morse
+                </h2>
+                <p className="text-xs text-cokelat/75 dark:text-[#B8A39B]">
+                  Mendukung huruf A–Z dan angka 0–9
+                </p>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setMorseInput('')}
-                  className="min-h-[44px] px-3 py-2 rounded-xl bg-krem border border-khaki/35 text-cokelat hover:bg-khaki/20 text-xs font-semibold flex items-center gap-1.5"
+                  className="min-h-[44px] px-3 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] text-cokelat dark:text-[#F5EFE8] hover:bg-khaki/20 text-xs font-semibold flex items-center gap-1.5"
                 >
                   <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Reset</span>
@@ -691,17 +716,26 @@ export function LabPage({
                 <button
                   type="button"
                   onClick={playMorseAudio}
-                  disabled={isPlayingMorse || !morseOutput}
+                  disabled={!soundEnabled || isPlayingMorse || !morseOutput}
                   className="min-h-[44px] px-4 py-2 rounded-xl bg-hijau text-krem hover:bg-hijau/90 disabled:opacity-60 text-xs font-semibold flex items-center gap-2 whitespace-nowrap"
                 >
                   <Volume2 className="w-4 h-4" aria-hidden="true" />
-                  <span>{isPlayingMorse ? 'Memutar...' : 'Bunyikan Peluit'}</span>
+                  <span>
+                    {!soundEnabled
+                      ? 'Suara Dimatikan'
+                      : isPlayingMorse
+                      ? 'Memutar...'
+                      : 'Bunyikan Peluit'}
+                  </span>
                 </button>
               </div>
             </div>
 
             <div>
-              <label htmlFor="morse-input" className="block text-xs font-medium text-cokelat/80 mb-1.5">
+              <label
+                htmlFor="morse-input"
+                className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1.5"
+              >
                 Masukkan Kalimat Latihan
               </label>
               <input
@@ -711,7 +745,7 @@ export function LabPage({
                 value={morseInput}
                 onChange={(e) => setMorseInput(e.target.value)}
                 placeholder="Ketik pesan di sini..."
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem border border-khaki/35 text-sm font-medium text-cokelat focus:outline-none focus:border-hijau"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] text-sm font-medium text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
               />
             </div>
 
@@ -721,14 +755,14 @@ export function LabPage({
                   key={phrase}
                   type="button"
                   onClick={() => setMorseInput(phrase)}
-                  className="min-h-[36px] px-3 py-1 rounded-xl bg-krem border border-khaki/30 hover:border-cokelat/50 text-xs font-medium text-cokelat transition-colors"
+                  className="min-h-[36px] px-3 py-1 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/30 dark:border-[#3E2D26] hover:border-cokelat/50 text-xs font-medium text-cokelat dark:text-[#F5EFE8] transition-colors"
                 >
                   {phrase}
                 </button>
               ))}
             </div>
 
-            <div className="rounded-2xl bg-cokelat text-krem p-4 sm:p-5 space-y-2.5">
+            <div className="rounded-2xl bg-cokelat dark:bg-[#1A110E] border border-transparent dark:border-[#4A352D] text-krem p-4 sm:p-5 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs text-krem/75">Hasil Konversi Morse</p>
                 <button
@@ -747,16 +781,18 @@ export function LabPage({
             </div>
           </section>
 
-          <section className="lg:col-span-5 bg-white border border-khaki/30 rounded-2xl p-4 sm:p-6 space-y-4">
+          <section className="lg:col-span-5 bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] rounded-2xl p-4 sm:p-6 space-y-4">
             <div>
-              <h2 className="font-display text-lg font-bold text-cokelat">Uraian Per Karakter</h2>
-              <p className="text-xs text-cokelat/75">
+              <h2 className="font-display text-lg font-bold text-cokelat dark:text-[#F5EFE8]">
+                Uraian Per Karakter
+              </h2>
+              <p className="text-xs text-cokelat/75 dark:text-[#B8A39B]">
                 Potongan titik (.) dan garis (-) untuk setiap huruf
               </p>
             </div>
 
             {morseBreakdown.length === 0 ? (
-              <div className="rounded-2xl bg-krem border border-khaki/25 p-5 text-sm text-cokelat/70">
+              <div className="rounded-2xl bg-krem dark:bg-[#1B1310] border border-khaki/25 dark:border-[#3E2D26] p-5 text-sm text-cokelat/70 dark:text-[#B8A39B]">
                 Ketik huruf atau angka pada kolom di samping untuk melihat uraian kode.
               </div>
             ) : (
@@ -764,10 +800,14 @@ export function LabPage({
                 {morseBreakdown.map((entry) => (
                   <div
                     key={entry.id}
-                    className="rounded-xl bg-krem border border-khaki/25 px-3 py-2 text-center"
+                    className="rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/25 dark:border-[#3E2D26] px-3 py-2 text-center"
                   >
-                    <p className="font-display font-bold text-xs text-cokelat">{entry.char}</p>
-                    <p className="font-mono text-xs font-semibold text-hijau mt-0.5">{entry.code}</p>
+                    <p className="font-display font-bold text-xs text-cokelat dark:text-[#F5EFE8]">
+                      {entry.char}
+                    </p>
+                    <p className="font-mono text-xs font-semibold text-hijau dark:text-[#81C784] mt-0.5">
+                      {entry.code}
+                    </p>
                   </div>
                 ))}
               </div>
@@ -777,40 +817,40 @@ export function LabPage({
       )}
 
       {/* Daftar Tugas Praktik Lab (dapat diedit & ditambah dari Dashboard Admin) */}
-      <section className="rounded-2xl bg-white border border-khaki/30 p-4 sm:p-5 space-y-3">
+      <section className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-4 sm:p-5 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="font-display text-base font-bold text-cokelat">
+            <h2 className="font-display text-base font-bold text-cokelat dark:text-[#F5EFE8]">
               {isInstitutionMode ? `Tugas Lab ${institutionName}` : 'Daftar Tugas Lab'}
             </h2>
-            <p className="text-xs text-cokelat/75">
+            <p className="text-xs text-cokelat/75 dark:text-[#B8A39B]">
               Tugas praktik lapangan yang dikelola Pembina
             </p>
           </div>
-          <span className="font-mono text-xs font-semibold text-hijau tabular-nums">
+          <span className="font-mono text-xs font-semibold text-hijau dark:text-[#81C784] tabular-nums">
             {labTasks.filter((t) => t.completed).length}/{labTasks.length} Selesai
           </span>
         </div>
 
-        <div className="divide-y divide-khaki/25">
+        <div className="divide-y divide-khaki/25 dark:divide-[#3E2D26]">
           {labTasks.map((task) => (
             <div
               key={task.id}
               className="py-3 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
             >
               <div className="min-w-0 space-y-1">
-                <p className="text-xs font-semibold text-hijau uppercase">
+                <p className="text-xs font-semibold text-hijau dark:text-[#81C784] uppercase">
                   Alat: {task.tool} · {task.points} Poin
                 </p>
-                <p className="font-display font-semibold text-sm text-cokelat">{task.title}</p>
-                <p className="text-xs text-cokelat/75 leading-relaxed">{task.instruction}</p>
+                <p className="font-display font-semibold text-sm text-cokelat dark:text-[#F5EFE8]">{task.title}</p>
+                <p className="text-xs text-cokelat/75 dark:text-[#D7C4B8] leading-relaxed">{task.instruction}</p>
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => onSelectTool(task.tool)}
-                  className="min-h-[40px] px-3 py-1.5 rounded-xl bg-krem border border-khaki/35 text-xs font-semibold text-cokelat hover:bg-khaki/20 flex items-center gap-1 whitespace-nowrap"
+                  className="min-h-[40px] px-3 py-1.5 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] text-xs font-semibold text-cokelat dark:text-[#F5EFE8] hover:bg-khaki/20 flex items-center gap-1 whitespace-nowrap"
                 >
                   <span>Buka Alat</span>
                   <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -821,7 +861,7 @@ export function LabPage({
                   className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors ${
                     task.completed
                       ? 'bg-hijau text-krem'
-                      : 'bg-krem border border-khaki/35 text-cokelat hover:bg-khaki/20'
+                      : 'bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] text-cokelat dark:text-[#F5EFE8] hover:bg-khaki/20'
                   }`}
                 >
                   <Check className="w-3.5 h-3.5" aria-hidden="true" />

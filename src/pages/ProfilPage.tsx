@@ -33,7 +33,7 @@ interface ProfilPageProps {
   storageNotice: string;
   onSaveUser: (updated: UserProfile) => void;
   onOpenAdminDashboard: () => void;
-  onActivateInstitution: (pin: string) => boolean;
+  onActivateInstitution: (pin: string) => { ok: boolean; message?: string };
   onExitInstitution: () => void;
   onLogout: () => void;
 }
@@ -192,9 +192,12 @@ export function ProfilPage({
       setSpecialPinError('Nama Pramuka Khusus tidak ditemukan.');
       return;
     }
-    const success = onActivateInstitution(specialPinInput.trim());
-    if (!success) {
-      setSpecialPinError('PIN Akses Pramuka Khusus salah. Minta PIN resmi dari Pembina.');
+    const result = onActivateInstitution(specialPinInput.trim());
+    if (!result.ok) {
+      setSpecialPinError(
+        result.message ||
+          'PIN Akses Pramuka Khusus salah. Minta PIN resmi dari Pembina.'
+      );
       return;
     }
     setSpecialPinError('');
@@ -206,14 +209,14 @@ export function ProfilPage({
   return (
     <div className="space-y-4">
       {/* Kartu Biodata & Upload Foto Profil */}
-      <section className="rounded-2xl bg-white border border-khaki/30 p-4 sm:p-5 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-khaki/25">
+      <section className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-4 sm:p-5 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-khaki/25 dark:border-[#3E2D26]">
           <div className="flex items-center gap-4 min-w-0">
             {user.avatarUrl ? (
               <img
                 src={user.avatarUrl}
                 alt={`Foto profil ${user.name}`}
-                className="w-16 h-16 rounded-2xl object-cover border border-khaki/35 shrink-0"
+                className="w-16 h-16 rounded-2xl object-cover border border-khaki/35 dark:border-[#3E2D26] shrink-0"
               />
             ) : (
               <div className="w-16 h-16 rounded-2xl bg-cokelat text-krem font-display font-bold text-lg flex items-center justify-center shrink-0">
@@ -222,11 +225,11 @@ export function ProfilPage({
             )}
 
             <div className="min-w-0 space-y-0.5">
-              <p className="text-xs font-medium text-hijau">
+              <p className="text-xs font-medium text-hijau dark:text-[#81C784]">
                 {user.tingkatan} · {user.usernameKakak}
               </p>
-              <h1 className="font-display text-xl font-bold text-cokelat truncate">{user.name}</h1>
-              <p className="text-xs text-cokelat/75 truncate">
+              <h1 className="font-display text-xl font-bold text-cokelat dark:text-[#F5EFE8] truncate">{user.name}</h1>
+              <p className="text-xs text-cokelat/75 dark:text-[#D7C4B8] truncate">
                 {isCurrentPembina
                   ? `Gudep ${gudep.nomorGudep} · ${gudep.namaPangkalan}`
                   : `${user.asalSekolah} · Gudep ${user.nomorGudep} (${skuAchievedCount}/${skuTotalCount} SKU)`}
@@ -257,7 +260,7 @@ export function ProfilPage({
                 type="button"
                 onClick={handleRemoveAvatar}
                 aria-label="Hapus foto profil"
-                className="min-h-[44px] px-3 py-2 rounded-xl bg-krem border border-khaki/40 text-cokelat hover:bg-merah/10 hover:text-merah hover:border-merah/30 text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap"
+                className="min-h-[44px] px-3 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-cokelat dark:text-[#F5EFE8] hover:bg-merah/10 hover:text-merah hover:border-merah/30 text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap"
               >
                 <Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Reset Foto</span>
@@ -289,7 +292,7 @@ export function ProfilPage({
         {/* Form Biodata & Tingkatan */}
         <form onSubmit={handleProfileSubmit} className="space-y-4">
           <div>
-            <span className="block text-xs font-medium text-cokelat/80 mb-2">
+            <span className="block text-xs font-medium text-cokelat/80 dark:text-[#D7C4B8] mb-2">
               Tingkatan Kepramukaan
             </span>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -306,7 +309,7 @@ export function ProfilPage({
                         ? pembinaOpt
                           ? 'bg-merah border-merah text-krem'
                           : 'bg-hijau border-hijau text-krem'
-                        : 'bg-krem border-khaki/35 text-cokelat hover:bg-khaki/20'
+                        : 'bg-krem dark:bg-[#1B1310] border-khaki/35 dark:border-[#3E2D26] text-cokelat dark:text-[#F5EFE8] hover:bg-khaki/20'
                     }`}
                   >
                     {pembinaOpt ? (
@@ -323,7 +326,7 @@ export function ProfilPage({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div className="sm:col-span-2">
-              <label htmlFor="profil-name" className="block text-xs font-medium text-cokelat/80 mb-1.5">
+              <label htmlFor="profil-name" className="block text-xs font-medium text-cokelat/80 dark:text-[#D7C4B8] mb-1.5">
                 Nama Lengkap
               </label>
               <input
@@ -331,7 +334,7 @@ export function ProfilPage({
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem border border-khaki/35 text-sm text-cokelat focus:outline-none focus:border-hijau"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
                 required
               />
             </div>
@@ -339,11 +342,11 @@ export function ProfilPage({
             {isEditingPembina ? (
               <>
                 <div>
-                  <label htmlFor="profil-kakak" className="block text-xs font-medium text-cokelat/80 mb-1.5">
+                  <label htmlFor="profil-kakak" className="block text-xs font-medium text-cokelat/80 dark:text-[#D7C4B8] mb-1.5">
                     Username Pembina
                   </label>
-                  <div className="flex items-center rounded-xl bg-krem border border-khaki/35 overflow-hidden focus-within:border-hijau">
-                    <span className="px-3 py-2.5 bg-cokelat/10 border-r border-khaki/35 text-xs font-bold text-cokelat select-none shrink-0">
+                  <div className="flex items-center rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] overflow-hidden focus-within:border-hijau">
+                    <span className="px-3 py-2.5 bg-cokelat/10 dark:bg-[#2C201B] border-r border-khaki/35 dark:border-[#3E2D26] text-xs font-bold text-cokelat dark:text-[#E8C597] select-none shrink-0">
                       Kakak
                     </span>
                     <input
@@ -351,13 +354,13 @@ export function ProfilPage({
                       type="text"
                       value={nicknameKakak}
                       onChange={(e) => setNicknameKakak(e.target.value)}
-                      className="w-full min-h-[44px] px-3 py-2 bg-transparent text-sm text-cokelat focus:outline-none"
+                      className="w-full min-h-[44px] px-3 py-2 bg-transparent text-sm text-cokelat dark:text-[#F5EFE8] focus:outline-none"
                       required
                     />
                   </div>
                 </div>
                 <div>
-                  <label htmlFor="profil-admin-pin" className="block text-xs font-medium text-cokelat/80 mb-1.5">
+                  <label htmlFor="profil-admin-pin" className="block text-xs font-medium text-cokelat/80 dark:text-[#D7C4B8] mb-1.5">
                     PIN Dashboard Admin
                   </label>
                   <input
@@ -366,7 +369,7 @@ export function ProfilPage({
                     maxLength={8}
                     value={adminPinField}
                     onChange={(e) => setAdminPinField(e.target.value)}
-                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem border border-khaki/35 text-sm font-mono text-cokelat focus:outline-none focus:border-hijau"
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] text-sm font-mono text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
                     required
                   />
                 </div>
@@ -374,7 +377,7 @@ export function ProfilPage({
             ) : (
               <>
                 <div>
-                  <label htmlFor="profil-sekolah" className="block text-xs font-medium text-cokelat/80 mb-1.5">
+                  <label htmlFor="profil-sekolah" className="block text-xs font-medium text-cokelat/80 dark:text-[#D7C4B8] mb-1.5">
                     Asal Sekolah
                   </label>
                   <input
@@ -382,12 +385,12 @@ export function ProfilPage({
                     type="text"
                     value={asalSekolah}
                     onChange={(e) => setAsalSekolah(e.target.value)}
-                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem border border-khaki/35 text-sm text-cokelat focus:outline-none focus:border-hijau"
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
                     required
                   />
                 </div>
                 <div>
-                  <label htmlFor="profil-gudep" className="block text-xs font-medium text-cokelat/80 mb-1.5">
+                  <label htmlFor="profil-gudep" className="block text-xs font-medium text-cokelat/80 dark:text-[#D7C4B8] mb-1.5">
                     Nomor Gudep
                   </label>
                   <input
@@ -395,7 +398,7 @@ export function ProfilPage({
                     type="text"
                     value={nomorGudep}
                     onChange={(e) => setNomorGudep(e.target.value)}
-                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem border border-khaki/35 text-sm font-mono text-cokelat focus:outline-none focus:border-hijau"
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] text-sm font-mono text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
                     required
                   />
                 </div>
@@ -403,8 +406,8 @@ export function ProfilPage({
             )}
           </div>
 
-          <div className="pt-2 border-t border-khaki/25 flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs font-medium text-hijau min-h-[16px] flex items-center gap-1">
+          <div className="pt-2 border-t border-khaki/25 dark:border-[#3E2D26] flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs font-medium text-hijau dark:text-[#81C784] min-h-[16px] flex items-center gap-1">
               {savedNotice && (
                 <>
                   <Check className="w-3.5 h-3.5" aria-hidden="true" />
@@ -426,17 +429,17 @@ export function ProfilPage({
       {/* Akses Khusus Berdasarkan Tingkatan */}
       {isCurrentPembina ? (
         /* HANYA TAMPIL UNTUK PEMBINA: Tombol membuka halaman Dashboard Admin terpisah */
-        <section className="rounded-2xl bg-white border border-merah/30 p-4 sm:p-5 space-y-3">
+        <section className="rounded-2xl bg-white dark:bg-[#241B18] border border-merah/30 dark:border-merah/45 p-4 sm:p-5 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-0.5">
-              <p className="text-xs font-semibold text-merah flex items-center gap-1.5">
+              <p className="text-xs font-semibold text-merah dark:text-[#F28B82] flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Otoritas {user.tingkatan}</span>
               </p>
-              <h2 className="font-display text-base sm:text-lg font-bold text-cokelat">
+              <h2 className="font-display text-base sm:text-lg font-bold text-cokelat dark:text-[#F5EFE8]">
                 Dashboard Admin Lembaga
               </h2>
-              <p className="text-xs text-cokelat/75">
+              <p className="text-xs text-cokelat/75 dark:text-[#D7C4B8]">
                 Kelola Gudep, Nama & PIN Pramuka Khusus, Materi, Kegiatan, dan Tugas Lab di halaman terpisah.
               </p>
             </div>
@@ -459,9 +462,9 @@ export function ProfilPage({
           {showAdminPinBox && (
             <form
               onSubmit={handleVerifyAdminPin}
-              className="rounded-xl bg-krem border border-khaki/35 p-3.5 space-y-3"
+              className="rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] p-3.5 space-y-3"
             >
-              <label htmlFor="verify-admin-pin" className="block text-xs font-semibold text-cokelat">
+              <label htmlFor="verify-admin-pin" className="block text-xs font-semibold text-cokelat dark:text-[#F5EFE8]">
                 Masukkan PIN Admin ({user.usernameKakak})
               </label>
               <div className="flex flex-col sm:flex-row gap-2">
@@ -472,14 +475,14 @@ export function ProfilPage({
                   value={adminPinInput}
                   onChange={(e) => setAdminPinInput(e.target.value)}
                   placeholder="Masukkan PIN Admin Anda"
-                  className="flex-1 min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-khaki/40 text-sm font-mono text-cokelat focus:outline-none focus:border-hijau"
+                  className="flex-1 min-h-[44px] px-3.5 py-2 rounded-xl bg-white dark:bg-[#241B18] border border-khaki/40 dark:border-[#3E2D26] text-sm font-mono text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
                   required
                 />
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setShowAdminPinBox(false)}
-                    className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-khaki/40 text-xs font-semibold text-cokelat"
+                    className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white dark:bg-[#241B18] border border-khaki/40 dark:border-[#3E2D26] text-xs font-semibold text-cokelat dark:text-[#F5EFE8]"
                   >
                     Batal
                   </button>
@@ -499,15 +502,15 @@ export function ProfilPage({
         </section>
       ) : (
         /* KHUSUS PELAJAR (Siaga - Pandega): Tombol Masuk Akses Pramuka Khusus dengan PIN Pembina */
-        <section className="rounded-2xl bg-white border border-khaki/30 p-4 sm:p-5 space-y-3">
+        <section className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-4 sm:p-5 space-y-3">
           {isInstitutionMode ? (
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-0.5">
-                <p className="text-xs font-semibold text-hijau">Mode Pramuka Khusus Aktif</p>
-                <h2 className="font-display text-base sm:text-lg font-bold text-cokelat">
+                <p className="text-xs font-semibold text-hijau dark:text-[#81C784]">Mode Pramuka Khusus Aktif</p>
+                <h2 className="font-display text-base sm:text-lg font-bold text-cokelat dark:text-[#F5EFE8]">
                   {institution.namaPramukaKhusus}
                 </h2>
-                <p className="text-xs text-cokelat/75">
+                <p className="text-xs text-cokelat/75 dark:text-[#D7C4B8]">
                   Gudep {institution.nomorGudep} · {institution.namaGudep} ({institution.kota})
                 </p>
               </div>
@@ -523,14 +526,14 @@ export function ProfilPage({
             <>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="space-y-0.5">
-                  <p className="text-xs font-semibold text-hijau flex items-center gap-1.5">
+                  <p className="text-xs font-semibold text-hijau dark:text-[#81C784] flex items-center gap-1.5">
                     <KeyRound className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>Mode Lembaga Terhubung</span>
                   </p>
-                  <h2 className="font-display text-base font-bold text-cokelat">
+                  <h2 className="font-display text-base font-bold text-cokelat dark:text-[#F5EFE8]">
                     Akses Pramuka Khusus
                   </h2>
-                  <p className="text-xs text-cokelat/75">
+                  <p className="text-xs text-cokelat/75 dark:text-[#D7C4B8]">
                     Masukkan PIN dari Pembina untuk menampilkan materi, kegiatan, dan tugas lab khusus sekolah Anda.
                   </p>
                 </div>
@@ -552,11 +555,11 @@ export function ProfilPage({
               {showSpecialAccessBox && (
                 <form
                   onSubmit={handleSubmitSpecialAccess}
-                  className="rounded-xl bg-krem border border-khaki/35 p-3.5 space-y-3"
+                  className="rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] p-3.5 space-y-3"
                 >
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label htmlFor="special-name-filter" className="block text-xs font-medium text-cokelat/80 mb-1">
+                      <label htmlFor="special-name-filter" className="block text-xs font-medium text-cokelat/80 dark:text-[#D7C4B8] mb-1">
                         Nama Pramuka Khusus (Opsional)
                       </label>
                       <input
@@ -565,11 +568,11 @@ export function ProfilPage({
                         value={specialNameFilter}
                         onChange={(e) => setSpecialNameFilter(e.target.value)}
                         placeholder={institution.namaPramukaKhusus}
-                        className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-white border border-khaki/40 text-sm text-cokelat focus:outline-none focus:border-hijau"
+                        className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-white dark:bg-[#241B18] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
                       />
                     </div>
                     <div>
-                      <label htmlFor="special-pin-input" className="block text-xs font-medium text-cokelat/80 mb-1">
+                      <label htmlFor="special-pin-input" className="block text-xs font-medium text-cokelat/80 dark:text-[#D7C4B8] mb-1">
                         PIN Akses dari Pembina
                       </label>
                       <input
@@ -579,21 +582,21 @@ export function ProfilPage({
                         value={specialPinInput}
                         onChange={(e) => setSpecialPinInput(e.target.value)}
                         placeholder="Masukkan PIN khusus"
-                        className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-white border border-khaki/40 text-sm font-mono text-cokelat focus:outline-none focus:border-hijau"
+                        className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-white dark:bg-[#241B18] border border-khaki/40 dark:border-[#3E2D26] text-sm font-mono text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
                         required
                       />
                     </div>
                   </div>
 
                   {specialPinError && (
-                    <p className="text-xs font-medium text-merah">{specialPinError}</p>
+                    <p className="text-xs font-medium text-merah dark:text-[#F28B82]">{specialPinError}</p>
                   )}
 
                   <div className="flex items-center justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setShowSpecialAccessBox(false)}
-                      className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-white border border-khaki/40 text-xs font-semibold text-cokelat"
+                      className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-white dark:bg-[#241B18] border border-khaki/40 dark:border-[#3E2D26] text-xs font-semibold text-cokelat dark:text-[#F5EFE8]"
                     >
                       Batal
                     </button>
@@ -616,7 +619,7 @@ export function ProfilPage({
         <button
           type="button"
           onClick={onLogout}
-          className="min-h-[44px] px-4 py-2 rounded-xl bg-white border border-khaki/40 text-cokelat hover:bg-merah/10 hover:text-merah hover:border-merah/30 text-xs font-semibold transition-colors flex items-center gap-2"
+          className="min-h-[44px] px-4 py-2 rounded-xl bg-white dark:bg-[#241B18] border border-khaki/40 dark:border-[#3E2D26] text-cokelat dark:text-[#F5EFE8] hover:bg-merah/10 hover:text-merah hover:border-merah/30 text-xs font-semibold transition-colors flex items-center gap-2"
         >
           <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>Keluar / Ganti Akun</span>

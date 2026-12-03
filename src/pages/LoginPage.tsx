@@ -166,18 +166,18 @@ export function LoginPage({
   };
 
   return (
-    <div className="min-h-screen bg-krem text-cokelat flex flex-col justify-center px-4 py-8">
+    <div className="min-h-screen bg-krem dark:bg-[#181210] text-cokelat dark:text-[#F5EFE8] flex flex-col justify-center px-4 py-8">
       <div className="w-full max-w-md mx-auto space-y-4">
         {/* Identitas Atas */}
         <div className="flex items-center gap-3 px-1">
-          <div className="w-10 h-10 rounded-xl bg-cokelat text-krem font-display font-extrabold text-sm flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-cokelat dark:bg-[#3A2720] text-krem font-display font-extrabold text-sm flex items-center justify-center shrink-0">
             PD
           </div>
           <div>
-            <h1 className="font-display text-xl font-bold text-cokelat leading-tight">
+            <h1 className="font-display text-xl font-bold text-cokelat dark:text-[#F5EFE8] leading-tight">
               Pramuka Digital
             </h1>
-            <p className="text-xs text-cokelat/75">
+            <p className="text-xs text-cokelat/75 dark:text-[#B8A39B]">
               {step === 'login'
                 ? 'Masuk untuk memulai kegiatan kepramukaan'
                 : 'Lengkapi data diri dan tingkatan kepramukaan'}
@@ -186,7 +186,7 @@ export function LoginPage({
         </div>
 
         {step === 'login' ? (
-          <div className="rounded-2xl bg-white border border-khaki/30 p-5 space-y-5">
+          <div className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-5 space-y-5">
             {/* Metode 1: Login Google */}
             <div className="space-y-3">
               <button
@@ -195,7 +195,7 @@ export function LoginPage({
                   setLoginError('');
                   setShowGoogleBox((prev) => !prev);
                 }}
-                className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-krem border border-khaki/40 hover:border-cokelat/50 text-cokelat font-semibold text-sm flex items-center justify-center gap-2.5 transition-colors"
+                className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] hover:border-cokelat/50 text-cokelat dark:text-[#F5EFE8] font-semibold text-sm flex items-center justify-center gap-2.5 transition-colors"
               >
                 <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                   <path
@@ -223,7 +223,7 @@ export function LoginPage({
                       type="text"
                       value={googleName}
                       onChange={(e) => setGoogleName(e.target.value)}
-                      className="w-full min-h-[40px] px-3 py-1.5 rounded-xl bg-white border border-khaki/35 text-sm text-cokelat focus:outline-none focus:border-hijau"
+                      className="w-full min-h-[40px] px-3 py-1.5 rounded-xl bg-white border border-khaki/35 text-sm text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
                       required
                     />
                   </div>
@@ -236,7 +236,7 @@ export function LoginPage({
                       type="email"
                       value={googleEmail}
                       onChange={(e) => setGoogleEmail(e.target.value)}
-                      className="w-full min-h-[40px] px-3 py-1.5 rounded-xl bg-white border border-khaki/35 text-sm text-cokelat focus:outline-none focus:border-hijau"
+                      className="w-full min-h-[40px] px-3 py-1.5 rounded-xl bg-white border border-khaki/35 text-sm text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
                       required
                     />
                   </div>
@@ -260,11 +260,11 @@ export function LoginPage({
             {/* Metode 2: Login Manual dengan awalan paten Kakak */}
             <form onSubmit={handleManualLogin} className="space-y-3.5">
               <div>
-                <label htmlFor="manual-username" className="block text-xs font-medium text-cokelat/80 mb-1.5">
+                <label htmlFor="manual-username" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1.5">
                   Username / Panggilan
                 </label>
-                <div className="flex items-center rounded-xl bg-krem border border-khaki/40 overflow-hidden focus-within:border-hijau focus-within:ring-2 focus-within:ring-hijau/20">
-                  <span className="px-3 py-2.5 bg-cokelat/10 border-r border-khaki/35 text-xs sm:text-sm font-bold text-cokelat select-none shrink-0">
+                <div className="flex items-center rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] overflow-hidden focus-within:border-hijau focus-within:ring-2 focus-within:ring-hijau/20">
+                  <span className="px-3 py-2.5 bg-cokelat/10 dark:bg-[#2C201B] border-r border-khaki/35 dark:border-[#3E2D26] text-xs sm:text-sm font-bold text-cokelat dark:text-[#E8C597] select-none shrink-0">
                     Kakak
                   </span>
                   <input
@@ -273,14 +273,14 @@ export function LoginPage({
                     value={manualNickname}
                     onChange={(e) => setManualNickname(e.target.value)}
                     placeholder="nama panggilan"
-                    className="w-full min-h-[44px] px-3 py-2 bg-transparent text-sm text-cokelat focus:outline-none"
+                    className="w-full min-h-[44px] px-3 py-2 bg-transparent text-sm text-cokelat dark:text-[#F5EFE8] focus:outline-none"
                     required
                   />
                 </div>
               </div>
 
               <div>
-                <label htmlFor="manual-email" className="block text-xs font-medium text-cokelat/80 mb-1.5">
+                <label htmlFor="manual-email" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1.5">
                   Email
                 </label>
                 <div className="relative">
@@ -294,14 +294,14 @@ export function LoginPage({
                     value={manualEmail}
                     onChange={(e) => setManualEmail(e.target.value)}
                     placeholder="nama@email.com"
-                    className="w-full min-h-[44px] pl-10 pr-3.5 py-2 rounded-xl bg-krem border border-khaki/40 text-sm text-cokelat focus:outline-none focus:border-hijau focus:ring-2 focus:ring-hijau/20"
+                    className="w-full min-h-[44px] pl-10 pr-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau focus:ring-2 focus:ring-hijau/20"
                     required
                   />
                 </div>
               </div>
 
               <div>
-                <label htmlFor="manual-password" className="block text-xs font-medium text-cokelat/80 mb-1.5">
+                <label htmlFor="manual-password" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1.5">
                   Password
                 </label>
                 <div className="relative">
@@ -315,7 +315,7 @@ export function LoginPage({
                     value={manualPassword}
                     onChange={(e) => setManualPassword(e.target.value)}
                     placeholder="Minimal 4 karakter"
-                    className="w-full min-h-[44px] pl-10 pr-3.5 py-2 rounded-xl bg-krem border border-khaki/40 text-sm text-cokelat focus:outline-none focus:border-hijau focus:ring-2 focus:ring-hijau/20"
+                    className="w-full min-h-[44px] pl-10 pr-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau focus:ring-2 focus:ring-hijau/20"
                     required
                   />
                 </div>
@@ -340,21 +340,21 @@ export function LoginPage({
           /* Step 2: Formulir Pengisian Data Diri & Tingkatan */
           <form
             onSubmit={handleSubmitBiodata}
-            className="rounded-2xl bg-white border border-khaki/30 p-5 space-y-4"
+            className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-5 space-y-4"
           >
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-khaki/25">
               <div>
                 <p className="text-xs font-semibold text-hijau">
                   Login {loginMethod === 'google' ? 'Google' : 'Manual'} Berhasil
                 </p>
-                <h2 className="font-display text-lg font-bold text-cokelat">
+                <h2 className="font-display text-lg font-bold text-cokelat dark:text-[#F5EFE8]">
                   Formulir Data Diri
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => setStep('login')}
-                className="text-xs font-medium text-cokelat/75 hover:text-cokelat underline"
+                className="text-xs font-medium text-cokelat/75 dark:text-[#B8A39B] hover:text-cokelat dark:hover:text-[#F5EFE8] underline"
               >
                 Ganti Akun
               </button>
@@ -362,7 +362,7 @@ export function LoginPage({
 
             {/* Pilihan 6 Tingkatan */}
             <div>
-              <span className="block text-xs font-medium text-cokelat/80 mb-2">
+              <span className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-2">
                 Pilih Tingkatan
               </span>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -382,7 +382,7 @@ export function LoginPage({
                           ? pembinaOpt
                             ? 'bg-merah border-merah text-krem'
                             : 'bg-hijau border-hijau text-krem'
-                          : 'bg-krem border-khaki/35 text-cokelat hover:bg-khaki/20'
+                          : 'bg-krem dark:bg-[#1B1310] border-khaki/35 dark:border-[#3E2D26] text-cokelat dark:text-[#F5EFE8] hover:bg-khaki/20'
                       }`}
                     >
                       {pembinaOpt ? (
@@ -401,7 +401,7 @@ export function LoginPage({
               /* Formulir Pembina & Pembina Damping */
               <div className="space-y-3.5">
                 <div>
-                  <label htmlFor="bio-pembina-name" className="block text-xs font-medium text-cokelat/80 mb-1.5">
+                  <label htmlFor="bio-pembina-name" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1.5">
                     Nama Lengkap
                   </label>
                   <input
@@ -410,17 +410,17 @@ export function LoginPage({
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Contoh: Budi Santoso"
-                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem border border-khaki/40 text-sm text-cokelat focus:outline-none focus:border-hijau"
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
                     required
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="bio-pembina-user" className="block text-xs font-medium text-cokelat/80 mb-1.5">
+                  <label htmlFor="bio-pembina-user" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1.5">
                     Username Pembina
                   </label>
-                  <div className="flex items-center rounded-xl bg-krem border border-khaki/40 overflow-hidden focus-within:border-hijau">
-                    <span className="px-3 py-2.5 bg-cokelat/10 border-r border-khaki/35 text-xs sm:text-sm font-bold text-cokelat select-none shrink-0">
+                  <div className="flex items-center rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] overflow-hidden focus-within:border-hijau">
+                    <span className="px-3 py-2.5 bg-cokelat/10 dark:bg-[#2C201B] border-r border-khaki/35 dark:border-[#3E2D26] text-xs sm:text-sm font-bold text-cokelat dark:text-[#E8C597] select-none shrink-0">
                       Kakak
                     </span>
                     <input
@@ -429,14 +429,14 @@ export function LoginPage({
                       value={pembinaNickname}
                       onChange={(e) => setPembinaNickname(e.target.value)}
                       placeholder="nama panggilan"
-                      className="w-full min-h-[44px] px-3 py-2 bg-transparent text-sm text-cokelat focus:outline-none"
+                      className="w-full min-h-[44px] px-3 py-2 bg-transparent text-sm text-cokelat dark:text-[#F5EFE8] focus:outline-none"
                       required
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label htmlFor="bio-pembina-pin" className="block text-xs font-medium text-cokelat/80 mb-1.5">
+                  <label htmlFor="bio-pembina-pin" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1.5">
                     Buat PIN untuk Akses Dashboard Admin
                   </label>
                   <input
@@ -447,7 +447,7 @@ export function LoginPage({
                     value={adminPin}
                     onChange={(e) => setAdminPin(e.target.value)}
                     placeholder="Minimal 4 digit (misal: 1234)"
-                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem border border-khaki/40 text-sm font-mono text-cokelat focus:outline-none focus:border-hijau"
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm font-mono text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
                     required
                   />
                 </div>
@@ -456,7 +456,7 @@ export function LoginPage({
               /* Formulir Siaga - Pandega */
               <div className="space-y-3.5">
                 <div>
-                  <label htmlFor="bio-student-name" className="block text-xs font-medium text-cokelat/80 mb-1.5">
+                  <label htmlFor="bio-student-name" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1.5">
                     Nama Lengkap
                   </label>
                   <input
@@ -465,14 +465,14 @@ export function LoginPage({
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Contoh: Arya Pratama"
-                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem border border-khaki/40 text-sm text-cokelat focus:outline-none focus:border-hijau"
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
                     required
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label htmlFor="bio-school" className="block text-xs font-medium text-cokelat/80 mb-1.5">
+                    <label htmlFor="bio-school" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1.5">
                       Asal Sekolah
                     </label>
                     <input
@@ -481,12 +481,12 @@ export function LoginPage({
                       value={asalSekolah}
                       onChange={(e) => setAsalSekolah(e.target.value)}
                       placeholder="SMPN 1 Nusantara"
-                      className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem border border-khaki/40 text-sm text-cokelat focus:outline-none focus:border-hijau"
+                      className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
                       required
                     />
                   </div>
                   <div>
-                    <label htmlFor="bio-gudep" className="block text-xs font-medium text-cokelat/80 mb-1.5">
+                    <label htmlFor="bio-gudep" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1.5">
                       Nomor Gudep
                     </label>
                     <input
@@ -495,7 +495,7 @@ export function LoginPage({
                       value={nomorGudep}
                       onChange={(e) => setNomorGudep(e.target.value)}
                       placeholder="04.012"
-                      className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem border border-khaki/40 text-sm font-mono text-cokelat focus:outline-none focus:border-hijau"
+                      className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm font-mono text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
                       required
                     />
                   </div>
@@ -503,7 +503,7 @@ export function LoginPage({
 
                 {/* Upload Foto */}
                 <div className="space-y-2.5">
-                  <span className="block text-xs font-medium text-cokelat/80">
+                  <span className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF]">
                     Upload Foto Profil (Opsional)
                   </span>
                   <input
@@ -522,14 +522,14 @@ export function LoginPage({
                         className="w-12 h-12 rounded-xl object-cover border border-khaki/35 shrink-0"
                       />
                     ) : (
-                      <div className="w-12 h-12 rounded-xl bg-krem border border-khaki/35 flex items-center justify-center text-cokelat/60 shrink-0">
+                      <div className="w-12 h-12 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] flex items-center justify-center text-cokelat/60 shrink-0">
                         <User className="w-5 h-5" aria-hidden="true" />
                       </div>
                     )}
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="min-h-[42px] px-3.5 py-2 rounded-xl bg-krem border border-khaki/40 hover:bg-khaki/20 text-xs font-semibold text-cokelat flex items-center gap-2"
+                      className="min-h-[42px] px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] hover:bg-khaki/20 text-xs font-semibold text-cokelat dark:text-[#F5EFE8] flex items-center gap-2"
                     >
                       <Camera className="w-4 h-4 shrink-0" aria-hidden="true" />
                       <span>{avatarUrl ? 'Ganti Foto' : 'Pilih Foto'}</span>

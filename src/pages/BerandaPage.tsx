@@ -1,16 +1,26 @@
 import {
   ArrowRight,
+  ArrowUpRight,
   CalendarDays,
   Check,
   ClipboardCheck,
+  Clock,
   Compass,
+  ExternalLink,
   Flame,
   HeartPulse,
   KeyRound,
+  Megaphone,
+  Newspaper,
   Radio,
 } from 'lucide-react';
-import { ComponentType, useMemo, useState } from 'react';
-import { getCurrentWeekDays, getLocalDateKey, isPembinaTingkatan } from '../data/initialData';
+import { ComponentType, useMemo } from 'react';
+import {
+  getCurrentWeekDays,
+  getLocalDateKey,
+  isPembinaTingkatan,
+  NATIONAL_SCOUT_NEWS_URL,
+} from '../data/initialData';
 import {
   DailyCheckinState,
   GudepProfile,
@@ -27,6 +37,7 @@ interface BerandaPageProps {
   gudep: GudepProfile;
   institution: InstitutionConfig;
   isInstitutionMode: boolean;
+  remainingSeconds: number | null;
   checkin: DailyCheckinState;
   skuList: SkuItem[];
   kegiatanList: KegiatanItem[];
@@ -34,6 +45,7 @@ interface BerandaPageProps {
   onOpenLabTool: (tool: LabToolKey) => void;
   onOpenSkuInMateri: () => void;
   onClaimDailyCheckin: () => void;
+  onExitInstitution: () => void;
 }
 
 interface ToolboxShortcut {
@@ -43,13 +55,28 @@ interface ToolboxShortcut {
   action: () => void;
 }
 
-const BANNER_IMAGE_SRC = '/assets/aistudio/images_bebf05a4.jpg';
+function formatRemainingDuration(totalSeconds: number | null): string {
+  if (totalSeconds === null || totalSeconds <= 0) return 'Berakhir sebentar lagi';
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  if (hours >= 24) {
+    const days = Math.floor(hours / 24);
+    const remHours = hours % 24;
+    return `${days}h ${remHours}j tersisa`;
+  }
+  if (hours > 0) {
+    return `${hours}j ${String(minutes).padStart(2, '0')}m tersisa`;
+  }
+  return `${minutes}m ${String(seconds).padStart(2, '0')}d tersisa`;
+}
 
 export function BerandaPage({
   user,
   gudep,
   institution,
   isInstitutionMode,
+  remainingSeconds,
   checkin,
   skuList,
   kegiatanList,
@@ -57,9 +84,8 @@ export function BerandaPage({
   onOpenLabTool,
   onOpenSkuInMateri,
   onClaimDailyCheckin,
+  onExitInstitution,
 }: BerandaPageProps) {
-  const [bannerImgFailed, setBannerImgFailed] = useState(false);
-
   const todayKey = getLocalDateKey();
   const hasCheckedInToday = checkin.lastCheckinDate === todayKey;
   const weekDays = useMemo(() => getCurrentWeekDays(), []);
@@ -69,13 +95,45 @@ export function BerandaPage({
   const nextKegiatan = kegiatanList.find((k) => k.status !== 'Selesai');
 
   const isPembina = isPembinaTingkatan(user.tingkatan);
-  const displayName = isPembina && user.usernameKakak ? user.usernameKakak : user.name;
+  const displayName =
+    isPembina && user.usernameKakak ? user.usernameKakak : user.name;
   const activeNomorGudep = isInstitutionMode
     ? institution.nomorGudep
     : user.nomorGudep || gudep.nomorGudep;
   const activeSekolah = isInstitutionMode
-    ? institution.namaPramukaKhusus
+    ? institution.namaGudep
     : user.asalSekolah || gudep.namaPangkalan;
+
+  // Pesan selamat datang dinamis mengikuti peran, mode, check-in, dan agenda
+  const dynamicGreetingLine = useMemo(() => {
+    if (isInstitutionMode) {
+      return `Anda berada di mode khusus ${institution.namaPramukaKhusus}. Ikuti arahan Pembina dan agenda Gugus Depan ${institution.nomorGudep}.`;
+    }
+    if (isPembina) {
+      return nextKegiatan
+        ? `Agenda terdekat "${nextKegiatan.title}" dijadwalkan pada ${nextKegiatan.date}.`
+        : `Pantau capaian SKU peserta didik dan kelola jadwal latihan pangkalan ${activeSekolah}.`;
+    }
+    if (hasCheckedInToday) {
+      return nextKegiatan
+        ? `Check-in hari ini tuntas. Persiapkan diri untuk agenda "${nextKegiatan.title}".`
+        : `Check-in hari ini tuntas. Progres SKU Anda saat ini ${skuAchieved} dari ${skuTotal} butir.`;
+    }
+    return nextKegiatan
+      ? `Hari ini ada agenda "${nextKegiatan.title}". Jangan lupa klaim check-in latihan harian.`
+      : `Lanjutkan latihan sandi, kompas, atau penuhi target SKU ${user.tahap}.`;
+  }, [
+    isInstitutionMode,
+    institution.namaPramukaKhusus,
+    institution.nomorGudep,
+    isPembina,
+    nextKegiatan,
+    activeSekolah,
+    hasCheckedInToday,
+    skuAchieved,
+    skuTotal,
+    user.tahap,
+  ]);
 
   const toolboxShortcuts: ToolboxShortcut[] = [
     {
@@ -111,105 +169,177 @@ export function BerandaPage({
   ];
 
   return (
-    <div className="space-y-3.5">
-      {/* 1. Banner Sapaan Bergambar Fungsional */}
-      <section
-        aria-labelledby="welcome-card-title"
-        className="relative overflow-hidden rounded-2xl bg-cokelat text-krem border border-khaki/30"
-      >
-        {!bannerImgFailed ? (
-          <img
-            src={BANNER_IMAGE_SRC}
-            alt="Ilustrasi perkemahan Pramuka di tepi sungai dan pegunungan"
-            referrerPolicy="no-referrer"
-            onError={() => setBannerImgFailed(true)}
-            className="absolute inset-0 w-full h-full object-cover object-center"
-          />
-        ) : (
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-br from-cokelat via-[#3E2723] to-hijau/45"
-          />
-        )}
-
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-r from-cokelat/95 via-cokelat/80 to-cokelat/45"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-t from-cokelat/90 via-cokelat/25 to-transparent"
-        />
-
-        <div className="relative z-10 p-4 sm:p-5 flex flex-col justify-between gap-3.5">
+    <div className="space-y-4">
+      {/* 1. Kartu Pengumuman Khusus Pembina (Hanya muncul pada Tampilan Khusus & belum kadaluarsa) */}
+      {isInstitutionMode && (
+        <section
+          aria-labelledby="pembina-announcement-title"
+          className="rounded-2xl bg-[#3B231B] dark:bg-[#2C1912] text-[#FAF8F5] border border-[#5E3B2E] p-4 sm:p-5 space-y-3"
+        >
           <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0 space-y-1">
-              <p className="text-[11px] font-semibold tracking-wide text-krem/90 uppercase">
-                {user.tingkatan} · {isInstitutionMode ? 'Mode Pramuka Khusus' : user.tahap}
-              </p>
-              <h1
-                id="welcome-card-title"
-                className="font-display text-lg sm:text-xl font-bold tracking-tight text-krem truncate"
-              >
-                Salam Pramuka, {displayName}
-              </h1>
-              <p className="text-xs text-krem/85 truncate">
-                {activeSekolah} · Gudep {activeNomorGudep}
-              </p>
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#E8C597]">
+              <Megaphone className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{institution.pengumumanJudul || 'Pengumuman Khusus Pembina'}</span>
             </div>
 
-            <div className="shrink-0 flex flex-col items-end gap-1.5">
-              <div className="inline-flex items-center gap-1.5 rounded-xl bg-cokelat/80 border border-krem/25 px-2.5 py-1 text-xs font-semibold text-krem tabular-nums backdrop-blur-sm">
-                <Flame className="w-3.5 h-3.5 text-krem" aria-hidden="true" />
-                <span>{checkin.streak} Hari</span>
-              </div>
-              <div className="inline-flex items-center rounded-xl bg-hijau px-2.5 py-1 text-xs font-semibold text-krem tabular-nums">
-                {checkin.points} Poin
-              </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[#FAF8F5]/85 tabular-nums">
+                <Clock className="w-3.5 h-3.5 text-[#E8C597]" aria-hidden="true" />
+                <span>{formatRemainingDuration(remainingSeconds)}</span>
+              </span>
             </div>
           </div>
 
+          <div className="space-y-1.5">
+            <h2
+              id="pembina-announcement-title"
+              className="font-display text-base sm:text-lg font-bold text-[#FAF8F5] leading-snug"
+            >
+              {institution.namaPramukaKhusus} · Gudep {institution.nomorGudep}
+            </h2>
+            <p className="text-sm text-[#FAF8F5]/90 leading-relaxed">
+              {institution.pengumumanIsi}
+            </p>
+          </div>
+
+          <div className="pt-2 border-t border-[#FAF8F5]/15 flex flex-wrap items-center justify-between gap-2 text-xs text-[#FAF8F5]/75">
+            <span>Otomatis kembali ke tampilan umum setelah batas waktu</span>
+            <button
+              type="button"
+              onClick={onExitInstitution}
+              className="min-h-[36px] px-3 py-1 rounded-xl bg-[#FAF8F5]/12 hover:bg-[#FAF8F5]/20 text-[#FAF8F5] font-semibold transition-colors whitespace-nowrap"
+            >
+              Tutup Mode Khusus
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* 2. Kartu Selamat Datang Dinamis */}
+      <section
+        aria-labelledby="welcome-card-title"
+        className={`rounded-2xl border p-4 sm:p-5 space-y-4 transition-colors ${
+          isInstitutionMode
+            ? 'bg-white dark:bg-[#241B18] text-[#4E342E] dark:text-[#F5EFE8] border-[#A1887F]/35 dark:border-[#3E2D26]'
+            : 'bg-gradient-to-br from-[#5D3F33] via-[#4E342E] to-[#3B231B] dark:from-[#36231C] dark:to-[#241712] text-[#FAF8F5] border-[#3E2723]'
+        }`}
+      >
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1.5">
+            <p
+              className={`text-xs font-medium ${
+                isInstitutionMode
+                  ? 'text-[#2E7D32] dark:text-[#81C784]'
+                  : 'text-[#E8C597]'
+              }`}
+            >
+              {user.tingkatan} · {isInstitutionMode ? 'Mode Khusus Aktif' : user.tahap} · Gudep{' '}
+              {activeNomorGudep}
+            </p>
+            <h2
+              id="welcome-card-title"
+              className="font-display text-xl sm:text-2xl font-bold tracking-tight leading-snug"
+            >
+              Salam Pramuka, {displayName}
+            </h2>
+            <p
+              className={`text-xs sm:text-sm leading-relaxed max-w-2xl ${
+                isInstitutionMode
+                  ? 'text-[#4E342E]/80 dark:text-[#D7C4B8]'
+                  : 'text-[#FAF8F5]/85'
+              }`}
+            >
+              {dynamicGreetingLine}
+            </p>
+          </div>
+
+          <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-start gap-2 shrink-0">
+            <div
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold tabular-nums ${
+                isInstitutionMode
+                  ? 'bg-[#FAF8F5] dark:bg-[#1B1310] border border-[#A1887F]/30 text-[#4E342E] dark:text-[#F5EFE8]'
+                  : 'bg-[#FAF8F5]/12 border border-[#FAF8F5]/20 text-[#FAF8F5]'
+              }`}
+            >
+              <Flame className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{checkin.streak} Hari Streak</span>
+            </div>
+            <div
+              className={`inline-flex items-center rounded-xl px-3 py-1.5 text-xs font-mono font-semibold tabular-nums ${
+                isInstitutionMode
+                  ? 'bg-[#2E7D32] text-[#FAF8F5]'
+                  : 'bg-[#FAF8F5] text-[#4E342E]'
+              }`}
+            >
+              {checkin.points} Poin
+            </div>
+          </div>
+        </div>
+
+        <div
+          className={`pt-3 border-t flex flex-wrap items-center justify-between gap-2.5 ${
+            isInstitutionMode
+              ? 'border-[#A1887F]/25 dark:border-[#3E2D26]'
+              : 'border-[#FAF8F5]/15'
+          }`}
+        >
+          <span
+            className={`text-xs truncate ${
+              isInstitutionMode
+                ? 'text-[#4E342E]/75 dark:text-[#B8A39B]'
+                : 'text-[#FAF8F5]/80'
+            }`}
+          >
+            {activeSekolah} · Progres SKU {skuAchieved}/{skuTotal}
+          </span>
+
           <button
             type="button"
-            onClick={() => (nextKegiatan ? onNavigate('kegiatan') : onOpenSkuInMateri())}
-            className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-cokelat/75 hover:bg-cokelat/90 border border-krem/20 backdrop-blur-sm text-left flex items-center justify-between gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-krem"
+            onClick={() =>
+              nextKegiatan ? onNavigate('kegiatan') : onOpenSkuInMateri()
+            }
+            className={`min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap ${
+              isInstitutionMode
+                ? 'bg-[#4E342E] text-[#FAF8F5] hover:bg-[#3B231B]'
+                : 'bg-[#FAF8F5]/15 hover:bg-[#FAF8F5]/25 text-[#FAF8F5] border border-[#FAF8F5]/20'
+            }`}
           >
-            <div className="min-w-0 flex items-center gap-2 text-xs text-krem">
-              <CalendarDays className="w-3.5 h-3.5 text-krem shrink-0" aria-hidden="true" />
-              <span className="truncate">
-                {nextKegiatan
-                  ? `Agenda: ${nextKegiatan.title} (${nextKegiatan.date})`
-                  : `Status SKU: ${skuAchieved}/${skuTotal} butir tercapai`}
-              </span>
-            </div>
-            <span className="text-[11px] font-semibold text-krem/90 flex items-center gap-1 shrink-0 whitespace-nowrap">
-              <span>{nextKegiatan ? 'Lihat' : 'SKU'}</span>
-              <ArrowRight className="w-3 h-3" aria-hidden="true" />
-            </span>
+            <CalendarDays className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>{nextKegiatan ? 'Lihat Agenda' : 'Lanjutkan SKU'}</span>
+            <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           </button>
         </div>
       </section>
 
-      {/* 2. Bagian TOOLBOX */}
+      {/* 3. Toolbox Fitur Utama */}
       <section
         aria-labelledby="toolbox-heading"
-        className="rounded-2xl bg-white border border-khaki/30 p-3.5 sm:p-4 space-y-2.5"
+        className="rounded-2xl bg-white dark:bg-[#241B18] border border-[#A1887F]/30 dark:border-[#3E2D26] p-4 sm:p-5 space-y-3"
       >
         <div className="flex items-center justify-between gap-2">
-          <h2 id="toolbox-heading" className="text-xs font-bold tracking-wide text-cokelat uppercase">
-            TOOLBOX
-          </h2>
+          <div>
+            <h2
+              id="toolbox-heading"
+              className="font-display text-sm sm:text-base font-bold text-[#4E342E] dark:text-[#F5EFE8]"
+            >
+              Toolbox Kepramukaan
+            </h2>
+            <p className="text-xs text-[#4E342E]/70 dark:text-[#B8A39B]">
+              Pintasan cepat latihan praktik & uji kecakapan
+            </p>
+          </div>
+
           <button
             type="button"
             onClick={() => onOpenLabTool('kompas')}
-            className="text-xs font-semibold text-hijau hover:underline flex items-center gap-1 whitespace-nowrap py-0.5"
+            className="min-h-[40px] px-3 py-1.5 rounded-xl hover:bg-[#4E342E]/8 dark:hover:bg-[#FAF8F5]/10 text-xs font-semibold text-[#4E342E] dark:text-[#E8C597] flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
           >
-            <span>Lihat semua</span>
+            <span>Lihat Semua</span>
             <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="grid grid-cols-5 gap-1.5 sm:gap-2.5">
+        <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 sm:gap-2.5">
           {toolboxShortcuts.map((item) => {
             const Icon = item.icon;
             return (
@@ -217,10 +347,12 @@ export function BerandaPage({
                 key={item.id}
                 type="button"
                 onClick={item.action}
-                className="min-h-[64px] p-2 rounded-xl bg-krem border border-khaki/30 hover:border-cokelat/45 hover:bg-khaki/15 transition-colors flex flex-col items-center justify-center text-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hijau"
+                className="min-h-[76px] p-2.5 rounded-xl bg-[#FAF8F5] dark:bg-[#1B1310] border border-[#A1887F]/30 dark:border-[#3E2D26] hover:border-[#4E342E] dark:hover:border-[#D7B38C] hover:bg-[#F3ECE2] dark:hover:bg-[#2E221D] transition-colors flex flex-col items-center justify-center text-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4E342E]"
               >
-                <Icon className="w-4 h-4 text-cokelat shrink-0" aria-hidden="true" />
-                <span className="font-display font-semibold text-[11px] sm:text-xs text-cokelat leading-tight">
+                <span className="w-8 h-8 rounded-lg bg-[#4E342E]/10 dark:bg-[#FAF8F5]/10 text-[#4E342E] dark:text-[#E8C597] flex items-center justify-center shrink-0">
+                  <Icon className="w-4 h-4" aria-hidden="true" />
+                </span>
+                <span className="font-display font-semibold text-xs text-[#4E342E] dark:text-[#F5EFE8] leading-tight">
                   {item.label}
                 </span>
               </button>
@@ -229,69 +361,108 @@ export function BerandaPage({
         </div>
       </section>
 
-      {/* 3. Kartu Check-in Harian */}
-      <section
-        aria-labelledby="checkin-card-title"
-        className="rounded-2xl bg-white border border-khaki/30 p-3.5 sm:p-4 space-y-3"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <h2 id="checkin-card-title" className="font-display text-sm sm:text-base font-bold text-cokelat">
-            Check-in Harian
-          </h2>
-          <span className="font-mono text-xs font-semibold text-cokelat/80 tabular-nums">
-            Streak {checkin.streak} hari · {checkin.points} poin
-          </span>
-        </div>
-
-        <div className="grid grid-cols-7 gap-1.5">
-          {weekDays.map((day) => {
-            const isChecked = checkin.weeklyDates.includes(day.dateKey);
-            return (
-              <div
-                key={day.dateKey}
-                className={`rounded-xl py-1.5 px-1 flex flex-col items-center justify-center gap-1 border text-center ${
-                  isChecked
-                    ? 'bg-hijau/10 border-hijau/35 text-hijau'
-                    : day.isToday
-                    ? 'bg-krem border-cokelat/40 text-cokelat'
-                    : 'bg-krem/60 border-khaki/25 text-cokelat/65'
-                }`}
+      {/* 4. Logika Check-in Harian vs Berita Pramuka Nasional Terkini */}
+      {!hasCheckedInToday ? (
+        <section
+          aria-labelledby="checkin-card-title"
+          className="rounded-2xl bg-white dark:bg-[#241B18] border border-[#A1887F]/30 dark:border-[#3E2D26] p-4 sm:p-5 space-y-3.5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2
+                id="checkin-card-title"
+                className="font-display text-sm sm:text-base font-bold text-[#4E342E] dark:text-[#F5EFE8]"
               >
-                <span className="text-[10px] font-medium leading-none">{day.label}</span>
-                <span
-                  className={`w-5 h-5 rounded-md flex items-center justify-center text-[11px] font-semibold ${
+                Check-in Harian
+              </h2>
+              <p className="text-xs text-[#4E342E]/70 dark:text-[#B8A39B]">
+                Klaim poin latihan hari ini untuk menjaga runtutan aktif
+              </p>
+            </div>
+            <span className="font-mono text-xs font-semibold text-[#4E342E] dark:text-[#E8C597] tabular-nums shrink-0">
+              {checkin.streak} hari · {checkin.points} poin
+            </span>
+          </div>
+
+          <div className="grid grid-cols-7 gap-1.5">
+            {weekDays.map((day) => {
+              const isChecked = checkin.weeklyDates.includes(day.dateKey);
+              return (
+                <div
+                  key={day.dateKey}
+                  className={`rounded-xl py-2 px-1 flex flex-col items-center justify-center gap-1.5 border text-center ${
                     isChecked
-                      ? 'bg-hijau text-krem'
+                      ? 'bg-[#4E342E]/10 dark:bg-[#E8C597]/15 border-[#4E342E]/35 dark:border-[#E8C597]/40 text-[#4E342E] dark:text-[#FAF8F5]'
                       : day.isToday
-                      ? 'bg-white border border-cokelat/30 text-cokelat'
-                      : 'bg-white/70 text-cokelat/45'
+                      ? 'bg-[#FAF8F5] dark:bg-[#1B1310] border-[#4E342E]/45 dark:border-[#A1887F] text-[#4E342E] dark:text-[#FAF8F5]'
+                      : 'bg-[#FAF8F5]/60 dark:bg-[#1B1310]/60 border-[#A1887F]/20 dark:border-[#3E2D26] text-[#4E342E]/60 dark:text-[#B8A39B]'
                   }`}
                 >
-                  {isChecked ? <Check className="w-3 h-3 stroke-[2.5]" aria-hidden="true" /> : '·'}
-                </span>
-              </div>
-            );
-          })}
-        </div>
+                  <span className="text-[11px] font-medium leading-none">{day.label}</span>
+                  <span
+                    className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-semibold ${
+                      isChecked
+                        ? 'bg-[#4E342E] text-[#FAF8F5] dark:bg-[#E8C597] dark:text-[#241712]'
+                        : day.isToday
+                        ? 'bg-white dark:bg-[#2A201C] border border-[#4E342E]/35 text-[#4E342E] dark:text-[#FAF8F5]'
+                        : 'bg-white/70 dark:bg-[#261D19] text-[#4E342E]/40 dark:text-[#B8A39B]/60'
+                    }`}
+                  >
+                    {isChecked ? (
+                      <Check className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+                    ) : (
+                      '·'
+                    )}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
 
-        <button
-          type="button"
-          onClick={onClaimDailyCheckin}
-          disabled={hasCheckedInToday}
-          className={`w-full min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-2 ${
-            hasCheckedInToday
-              ? 'bg-hijau/15 text-hijau border border-hijau/30 cursor-default'
-              : 'bg-hijau text-krem hover:bg-hijau/90'
-          }`}
+          <button
+            type="button"
+            onClick={onClaimDailyCheckin}
+            className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-[#4E342E] hover:bg-[#3B231B] dark:bg-[#C69257] dark:hover:bg-[#D4A267] dark:text-[#1F140F] text-[#FAF8F5] text-sm font-semibold transition-colors flex items-center justify-center gap-2"
+          >
+            <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Klaim Check-in Harian (+10 Poin)</span>
+          </button>
+        </section>
+      ) : (
+        <a
+          href={NATIONAL_SCOUT_NEWS_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Baca Berita Pramuka Nasional Terkini di Google"
+          className="group block rounded-2xl bg-white dark:bg-[#241B18] border border-[#A1887F]/35 dark:border-[#3E2D26] hover:border-[#4E342E] dark:hover:border-[#E8C597] p-4 sm:p-5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4E342E]"
         >
-          <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>
-            {hasCheckedInToday
-              ? 'Sudah Check-in Hari Ini (+10 Poin Diklaim)'
-              : 'Klaim Check-in Harian (+10 Poin)'}
-          </span>
-        </button>
-      </section>
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex items-start gap-3.5 min-w-0">
+              <div className="w-11 h-11 rounded-xl bg-[#4E342E] text-[#FAF8F5] dark:bg-[#3B231B] flex items-center justify-center shrink-0">
+                <Newspaper className="w-5 h-5" aria-hidden="true" />
+              </div>
+
+              <div className="min-w-0 space-y-1">
+                <p className="text-xs font-medium text-[#2E7D32] dark:text-[#81C784] flex items-center gap-1.5">
+                  <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Check-in hari ini selesai · Wawasan Nasional</span>
+                </p>
+                <h2 className="font-display text-base sm:text-lg font-bold text-[#4E342E] dark:text-[#F5EFE8] group-hover:underline">
+                  Berita Pramuka Nasional Terkini
+                </h2>
+                <p className="text-xs sm:text-sm text-[#4E342E]/75 dark:text-[#D7C4B8] leading-relaxed">
+                  Telusuri kabar terbaru Kwartir Nasional, kegiatan kepanduan, dan informasi Pramuka Indonesia melalui Google.
+                </p>
+              </div>
+            </div>
+
+            <span className="min-h-[40px] min-w-[40px] rounded-xl bg-[#FAF8F5] dark:bg-[#1B1310] border border-[#A1887F]/30 dark:border-[#3E2D26] text-[#4E342E] dark:text-[#E8C597] flex items-center justify-center shrink-0">
+              <ExternalLink className="w-4 h-4 hidden sm:block" aria-hidden="true" />
+              <ArrowUpRight className="w-4 h-4 sm:hidden" aria-hidden="true" />
+            </span>
+          </div>
+        </a>
+      )}
     </div>
   );
 }
