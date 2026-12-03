@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AdsterraBanner } from './components/AdsterraBanner';
 import { BottomNav } from './components/BottomNav';
 import { Header } from './components/Header';
 import {
@@ -435,6 +436,10 @@ export default function App() {
               onLogout={handleLogout}
             />
           ))}
+
+        {!(activeTab === 'profil' && isAdminViewOpen) && (
+          <AdsterraBanner enabled />
+        )}
       </main>
 
       <BottomNav activeTab={activeTab} onSelectTab={handleSelectTab} />
