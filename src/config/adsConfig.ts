@@ -22,8 +22,18 @@ function resolveEnv(rawValue: string | undefined, fallback: string): string {
  */
 export const BANNER_AD_SPEC = {
   format: 'iframe' as const,
+  adMobFormat: 'BANNER' as const,
   width: 320,
   height: 50,
+} as const;
+
+/**
+ * Unit ID Uji Resmi Google AdMob (Android) untuk verifikasi development/APK debug.
+ * Jangan dipakai untuk rilis produksi; isi VITE_ADMOB_APP_ID & VITE_ADMOB_BANNER_UNIT_ID asli.
+ */
+export const ADMOB_TEST_IDS = {
+  appId: 'ca-app-pub-3940256099942544~3347511713',
+  bannerUnitId: 'ca-app-pub-3940256099942544/6300978111',
 } as const;
 
 const BLOCKED_AD_FORMAT_PATTERNS = [
@@ -41,14 +51,19 @@ const BLOCKED_AD_FORMAT_PATTERNS = [
   'direct-link',
 ];
 
+const DEFAULT_ADMOB_APP_ID = 'ca-app-pub-5927777649196975~5430245367';
+const DEFAULT_ADMOB_BANNER_UNIT_ID = 'ca-app-pub-5927777649196975/9096876257';
+
 export const ADS_CONFIG = {
   /**
-   * OPSI A: Deteksi wrapper Android (AdMob) agar tidak terjadi iklan ganda
-   * jika web dibungkus menjadi APK dengan SDK AdMob native.
+   * OPSI A: AdMob Banner Android (hanya aktif saat dibungkus ke APK Android).
+   * Diatur melalui:
+   * - VITE_ADMOB_APP_ID ("ca-app-pub-xxxxxxxxxxxxxxxx~yyyyyyyyyy")
+   * - VITE_ADMOB_BANNER_UNIT_ID ("ca-app-pub-xxxxxxxxxxxxxxxx/zzzzzzzzzz")
    */
   androidAdMob: {
-    appId: resolveEnv(rawAdMobAppId, 'ADMOB_APP_ID_PLACEHOLDER'),
-    bannerUnitId: resolveEnv(rawAdMobBannerUnitId, 'ADMOB_BANNER_UNIT_ID_PLACEHOLDER'),
+    appId: resolveEnv(rawAdMobAppId, DEFAULT_ADMOB_APP_ID),
+    bannerUnitId: resolveEnv(rawAdMobBannerUnitId, DEFAULT_ADMOB_BANNER_UNIT_ID),
     wrapperUserAgentMarker: 'PramukaWrapperAdMob',
   },
 
@@ -105,11 +120,50 @@ export function isValidAdsterraConfig(
   }
 }
 
+export function isValidAdMobAppId(appId = ADS_CONFIG.androidAdMob.appId): boolean {
+  const clean = appId.trim();
+  if (isAdPlaceholder(clean)) return false;
+  return /^ca-app-pub-\d{16}~\d{10}$/.test(clean);
+}
+
+export function isValidAdMobBannerUnitId(
+  unitId = ADS_CONFIG.androidAdMob.bannerUnitId
+): boolean {
+  const clean = unitId.trim();
+  if (isAdPlaceholder(clean)) return false;
+  return /^ca-app-pub-\d{16}\/\d{10}$/.test(clean);
+}
+
+export function isValidAdMobConfig(
+  appId = ADS_CONFIG.androidAdMob.appId,
+  unitId = ADS_CONFIG.androidAdMob.bannerUnitId
+): boolean {
+  return isValidAdMobAppId(appId) && isValidAdMobBannerUnitId(unitId);
+}
+
+type AdMobBridgeWindow = Window & {
+  __PRAMUKA_ADMOB_ACTIVE__?: boolean;
+  PramukaAdMob?: unknown;
+  AndroidAdMob?: unknown;
+  Capacitor?: {
+    Plugins?: {
+      AdMob?: unknown;
+    };
+  };
+};
+
 export function isAndroidAdMobWrapperActive(): boolean {
   if (typeof window === 'undefined') return false;
-  const ua = window.navigator.userAgent || '';
-  const hasGlobalFlag = Boolean(
-    (window as unknown as { __PRAMUKA_ADMOB_ACTIVE__?: boolean }).__PRAMUKA_ADMOB_ACTIVE__
+  const win = window as AdMobBridgeWindow;
+  const ua = win.navigator.userAgent || '';
+  const hasGlobalFlag = Boolean(win.__PRAMUKA_ADMOB_ACTIVE__);
+  const hasNativeBridge = Boolean(
+    win.PramukaAdMob || win.AndroidAdMob || win.Capacitor?.Plugins?.AdMob
   );
-  return hasGlobalFlag || ua.includes(ADS_CONFIG.androidAdMob.wrapperUserAgentMarker);
+
+  return (
+    hasGlobalFlag ||
+    hasNativeBridge ||
+    ua.includes(ADS_CONFIG.androidAdMob.wrapperUserAgentMarker)
+  );
 }

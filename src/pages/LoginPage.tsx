@@ -334,6 +334,24 @@ export function LoginPage({
                 <span>Masuk Manual</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  onCompleteAuth(
+                    {
+                      isLoggedIn: true,
+                      hasCompletedBiodata: true,
+                      loginMethod: 'manual',
+                      email: initialUser.email || 'arya.pratama@pramuka.id',
+                    },
+                    initialUser
+                  )
+                }
+                className="w-full min-h-[42px] px-4 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] hover:bg-khaki/20 text-cokelat dark:text-[#F5EFE8] text-xs font-semibold transition-colors"
+              >
+                Lihat Pratinjau Beranda Langsung
+              </button>
             </form>
           </div>
         ) : (

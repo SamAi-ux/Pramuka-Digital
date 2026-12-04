@@ -83,10 +83,10 @@ function buildInitialWeeklyDates(): string[] {
 }
 
 export const INITIAL_AUTH_SESSION: AuthSession = {
-  isLoggedIn: false,
-  hasCompletedBiodata: false,
+  isLoggedIn: true,
+  hasCompletedBiodata: true,
   loginMethod: 'manual',
-  email: '',
+  email: 'arya.pratama@pramuka.id',
 };
 
 export const INITIAL_APP_SETTINGS: AppSettings = {

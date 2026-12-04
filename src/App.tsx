@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { AdMobBanner } from './components/AdMobBanner';
 import { AdsterraBanner } from './components/AdsterraBanner';
 import { BottomNav } from './components/BottomNav';
 import { Header } from './components/Header';
@@ -90,7 +91,8 @@ export default function App() {
   const [activeLabTool, setActiveLabTool] = useState<LabToolKey>('kompas');
   const [isAdminViewOpen, setIsAdminViewOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [isBannerVisible, setIsBannerVisible] = useState(false);
+  const [isWebBannerVisible, setIsWebBannerVisible] = useState(false);
+  const [isAdMobBannerVisible, setIsAdMobBannerVisible] = useState(false);
   const [storageNotice, setStorageNotice] = useState('');
 
   const [authSession, setAuthSession] = useState<AuthSession>(() => ({
@@ -520,7 +522,7 @@ export default function App() {
 
       <main
         className={`flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5 transition-[padding] ${
-          isBannerVisible ? 'pb-40' : 'pb-24'
+          isWebBannerVisible || isAdMobBannerVisible ? 'pb-40' : 'pb-24'
         }`}
       >
         {activeTab === 'beranda' && (
@@ -600,7 +602,13 @@ export default function App() {
       <AdsterraBanner
         enabled
         hidden={activeTab === 'profil' && isAdminViewOpen}
-        onVisibilityChange={setIsBannerVisible}
+        onVisibilityChange={setIsWebBannerVisible}
+      />
+
+      <AdMobBanner
+        enabled
+        hidden={activeTab === 'profil' && isAdminViewOpen}
+        onVisibilityChange={setIsAdMobBannerVisible}
       />
 
       <BottomNav activeTab={activeTab} onSelectTab={handleSelectTab} />
