@@ -1,6 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
-import { AdMobBanner } from './components/AdMobBanner';
-import { AdsterraBanner } from './components/AdsterraBanner';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BottomNav } from './components/BottomNav';
 import { Header } from './components/Header';
 import { SidebarMenu } from './components/SidebarMenu';
@@ -19,8 +17,9 @@ import {
   INITIAL_USER_PROFILE,
   isPembinaTingkatan,
 } from './data/initialData';
-import { AdminDashboardPage } from './pages/AdminDashboardPage';
+import { AdminDashboardPage, AdminSectionTab } from './pages/AdminDashboardPage';
 import { BerandaPage } from './pages/BerandaPage';
+import { ContentEditorPage, SaveEditorPayload } from './pages/ContentEditorPage';
 import { KegiatanPage } from './pages/KegiatanPage';
 import { LabPage } from './pages/LabPage';
 import { LoginPage } from './pages/LoginPage';
@@ -29,12 +28,15 @@ import { ProfilPage } from './pages/ProfilPage';
 import {
   AppSettings,
   AuthSession,
+  ContentModuleType,
   DailyCheckinState,
+  EditorTarget,
   GudepProfile,
   InstitutionConfig,
   KegiatanItem,
   LabTaskItem,
   LabToolKey,
+  LabViewState,
   MateriItem,
   MateriSubTab,
   NotificationItem,
@@ -47,15 +49,16 @@ const STORAGE_KEYS = {
   auth: 'pramuka_digital_auth_v1',
   user: 'pramuka_digital_user_v3',
   gudep: 'pramuka_digital_gudep_v3',
-  institution: 'pramuka_digital_institution_v1',
+  institution: 'pramuka_digital_institution_v2',
   institutionMode: 'pramuka_digital_inst_mode_v1',
   settings: 'pramuka_digital_settings_v1',
   notifRead: 'pramuka_digital_notif_read_v1',
   checkin: 'pramuka_digital_checkin_v3',
-  materi: 'pramuka_digital_materi_v2',
+  materi: 'pramuka_digital_materi_v3',
   sku: 'pramuka_digital_sku_v2',
-  kegiatan: 'pramuka_digital_kegiatan_v2',
-  labTasks: 'pramuka_digital_lab_tasks_v1',
+  kegiatan: 'pramuka_digital_kegiatan_v3',
+  labTasks: 'pramuka_digital_lab_tasks_v2',
+  deletedContent: 'pramuka_digital_deleted_content_v1',
 };
 
 function loadFromStorage<T>(key: string, fallback: T): T {
@@ -79,6 +82,27 @@ function saveToStorage<T>(key: string, value: T): boolean {
   }
 }
 
+function mergeWithDefaults<T extends { id: string }>(
+  stored: T[],
+  defaults: T[],
+  deletedIds: string[]
+): T[] {
+  const deletedSet = new Set(deletedIds);
+  const existingMap = new Map<string, T>();
+  for (const item of stored) {
+    if (!deletedSet.has(item.id)) {
+      existingMap.set(item.id, item);
+    }
+  }
+  const merged = Array.from(existingMap.values());
+  for (const def of defaults) {
+    if (!existingMap.has(def.id) && !deletedSet.has(def.id)) {
+      merged.push(def);
+    }
+  }
+  return merged;
+}
+
 function getAnnouncementRemainingSeconds(expiresAtIso: string): number {
   const target = Date.parse(expiresAtIso);
   if (Number.isNaN(target)) return 0;
@@ -88,12 +112,21 @@ function getAnnouncementRemainingSeconds(expiresAtIso: string): number {
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabKey>('beranda');
   const [materiSubTab, setMateriSubTab] = useState<MateriSubTab>('materi');
-  const [activeLabTool, setActiveLabTool] = useState<LabToolKey>('kompas');
+  const [selectedMateriId, setSelectedMateriId] = useState<string | null>(null);
+  const [selectedKegiatanId, setSelectedKegiatanId] = useState<string | null>(null);
+  const [labView, setLabView] = useState<LabViewState>({ mode: 'grid' });
+
   const [isAdminViewOpen, setIsAdminViewOpen] = useState(false);
+  const [adminSectionTab, setAdminSectionTab] = useState<AdminSectionTab>('materi');
+  const [adminNotice, setAdminNotice] = useState('');
+  const [editorTarget, setEditorTarget] = useState<EditorTarget | null>(null);
+
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [isWebBannerVisible, setIsWebBannerVisible] = useState(false);
-  const [isAdMobBannerVisible, setIsAdMobBannerVisible] = useState(false);
   const [storageNotice, setStorageNotice] = useState('');
+
+  const [deletedContentIds, setDeletedContentIds] = useState<string[]>(() =>
+    loadFromStorage<string[]>(STORAGE_KEYS.deletedContent, [])
+  );
 
   const [authSession, setAuthSession] = useState<AuthSession>(() => ({
     ...INITIAL_AUTH_SESSION,
@@ -115,6 +148,7 @@ export default function App() {
       STORAGE_KEYS.institution,
       INITIAL_INSTITUTION_CONFIG
     );
+    const deleted = loadFromStorage<string[]>(STORAGE_KEYS.deletedContent, []);
     return {
       ...INITIAL_INSTITUTION_CONFIG,
       ...loaded,
@@ -124,6 +158,21 @@ export default function App() {
         loaded.pengumumanIsi || INITIAL_INSTITUTION_CONFIG.pengumumanIsi,
       pengumumanExpiresAt:
         loaded.pengumumanExpiresAt || createFutureIsoTimestamp(24),
+      materi: mergeWithDefaults(
+        loaded.materi || INITIAL_INSTITUTION_CONFIG.materi,
+        [...INITIAL_INSTITUTION_CONFIG.materi, ...INITIAL_MATERI],
+        deleted
+      ),
+      kegiatan: mergeWithDefaults(
+        loaded.kegiatan || INITIAL_INSTITUTION_CONFIG.kegiatan,
+        [...INITIAL_INSTITUTION_CONFIG.kegiatan, ...INITIAL_KEGIATAN],
+        deleted
+      ),
+      labTasks: mergeWithDefaults(
+        loaded.labTasks || INITIAL_INSTITUTION_CONFIG.labTasks,
+        [...INITIAL_INSTITUTION_CONFIG.labTasks, ...INITIAL_LAB_TASKS],
+        deleted
+      ),
     };
   });
 
@@ -155,21 +204,62 @@ export default function App() {
     ),
   }));
 
-  const [materiList, setMateriList] = useState<MateriItem[]>(() =>
-    loadFromStorage<MateriItem[]>(STORAGE_KEYS.materi, INITIAL_MATERI)
-  );
+  const [materiList, setMateriList] = useState<MateriItem[]>(() => {
+    const legacy = loadFromStorage<MateriItem[]>('pramuka_digital_materi_v2', INITIAL_MATERI);
+    const stored = loadFromStorage<MateriItem[]>(STORAGE_KEYS.materi, legacy);
+    const deleted = loadFromStorage<string[]>(STORAGE_KEYS.deletedContent, []);
+    return mergeWithDefaults(stored, INITIAL_MATERI, deleted);
+  });
 
   const [skuList, setSkuList] = useState<SkuItem[]>(() =>
     loadFromStorage<SkuItem[]>(STORAGE_KEYS.sku, INITIAL_SKU)
   );
 
-  const [kegiatanList, setKegiatanList] = useState<KegiatanItem[]>(() =>
-    loadFromStorage<KegiatanItem[]>(STORAGE_KEYS.kegiatan, INITIAL_KEGIATAN)
-  );
+  const [kegiatanList, setKegiatanList] = useState<KegiatanItem[]>(() => {
+    const legacy = loadFromStorage<KegiatanItem[]>('pramuka_digital_kegiatan_v2', INITIAL_KEGIATAN);
+    const stored = loadFromStorage<KegiatanItem[]>(STORAGE_KEYS.kegiatan, legacy);
+    const deleted = loadFromStorage<string[]>(STORAGE_KEYS.deletedContent, []);
+    return mergeWithDefaults(stored, INITIAL_KEGIATAN, deleted);
+  });
 
-  const [labTasks, setLabTasks] = useState<LabTaskItem[]>(() =>
-    loadFromStorage<LabTaskItem[]>(STORAGE_KEYS.labTasks, INITIAL_LAB_TASKS)
-  );
+  const [labTasks, setLabTasks] = useState<LabTaskItem[]>(() => {
+    const legacy = loadFromStorage<LabTaskItem[]>('pramuka_digital_lab_tasks_v1', INITIAL_LAB_TASKS);
+    const stored = loadFromStorage<LabTaskItem[]>(STORAGE_KEYS.labTasks, legacy);
+    const deleted = loadFromStorage<string[]>(STORAGE_KEYS.deletedContent, []);
+    return mergeWithDefaults(stored, INITIAL_LAB_TASKS, deleted);
+  });
+
+  // Gabungan master seluruh konten bawaan + lembaga + konten baru untuk Dasbor Pembina
+  const masterMateriList = useMemo(() => {
+    const map = new Map<string, MateriItem>();
+    for (const item of materiList) map.set(item.id, item);
+    for (const item of institution.materi) {
+      if (!map.has(item.id)) map.set(item.id, item);
+    }
+    return Array.from(map.values());
+  }, [materiList, institution.materi]);
+
+  const masterKegiatanList = useMemo(() => {
+    const map = new Map<string, KegiatanItem>();
+    for (const item of kegiatanList) map.set(item.id, item);
+    for (const item of institution.kegiatan) {
+      if (!map.has(item.id)) map.set(item.id, item);
+    }
+    return Array.from(map.values());
+  }, [kegiatanList, institution.kegiatan]);
+
+  const masterLabTasks = useMemo(() => {
+    const map = new Map<string, LabTaskItem>();
+    for (const item of labTasks) map.set(item.id, item);
+    for (const item of institution.labTasks) {
+      if (!map.has(item.id)) map.set(item.id, item);
+    }
+    return Array.from(map.values());
+  }, [labTasks, institution.labTasks]);
+
+  useEffect(() => {
+    saveToStorage(STORAGE_KEYS.deletedContent, deletedContentIds);
+  }, [deletedContentIds]);
 
   useEffect(() => {
     saveToStorage(STORAGE_KEYS.auth, authSession);
@@ -246,6 +336,80 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [isInstitutionMode, institution.pengumumanExpiresAt]);
 
+  // Sinkronisasi tombol Kembali browser / perangkat mobile (Android Back Button)
+  const navDepthRef = useRef(0);
+  const currentDepth = useMemo(() => {
+    if (activeTab === 'profil' && editorTarget) return 2;
+    if (activeTab === 'profil' && isAdminViewOpen) return 1;
+    if (activeTab === 'materi' && selectedMateriId) return 1;
+    if (activeTab === 'kegiatan' && selectedKegiatanId) return 1;
+    if (activeTab === 'lab' && labView.mode !== 'grid') return 1;
+    return 0;
+  }, [
+    activeTab,
+    editorTarget,
+    isAdminViewOpen,
+    selectedMateriId,
+    selectedKegiatanId,
+    labView.mode,
+  ]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (currentDepth > navDepthRef.current) {
+      const stepsToPush = currentDepth - navDepthRef.current;
+      for (let i = 0; i < stepsToPush; i++) {
+        window.history.pushState({ scoutSubView: true }, '');
+      }
+    }
+    navDepthRef.current = currentDepth;
+  }, [currentDepth]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handlePopState = () => {
+      if (isSidebarOpen) {
+        setIsSidebarOpen(false);
+        return;
+      }
+      if (activeTab === 'profil' && editorTarget) {
+        navDepthRef.current = 1;
+        setEditorTarget(null);
+        return;
+      }
+      if (activeTab === 'profil' && isAdminViewOpen) {
+        navDepthRef.current = 0;
+        setIsAdminViewOpen(false);
+        return;
+      }
+      if (activeTab === 'materi' && selectedMateriId) {
+        navDepthRef.current = 0;
+        setSelectedMateriId(null);
+        return;
+      }
+      if (activeTab === 'kegiatan' && selectedKegiatanId) {
+        navDepthRef.current = 0;
+        setSelectedKegiatanId(null);
+        return;
+      }
+      if (activeTab === 'lab' && labView.mode !== 'grid') {
+        navDepthRef.current = 0;
+        setLabView({ mode: 'grid' });
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [
+    isSidebarOpen,
+    activeTab,
+    editorTarget,
+    isAdminViewOpen,
+    selectedMateriId,
+    selectedKegiatanId,
+    labView.mode,
+  ]);
+
   const isPembina = isPembinaTingkatan(user.tingkatan);
   const effectiveInstitutionMode = isInstitutionMode && remainingSeconds > 0;
 
@@ -298,18 +462,25 @@ export default function App() {
     appSettings.notificationsEnabled && notifications.some((n) => !n.read);
 
   const handleSelectTab = (tab: TabKey) => {
+    setEditorTarget(null);
     setIsAdminViewOpen(false);
+    setSelectedMateriId(null);
+    setSelectedKegiatanId(null);
+    setLabView({ mode: 'grid' });
     setActiveTab(tab);
   };
 
   const handleOpenLabTool = (tool: LabToolKey) => {
+    setEditorTarget(null);
     setIsAdminViewOpen(false);
-    setActiveLabTool(tool);
+    setLabView({ mode: 'tool', tool });
     setActiveTab('lab');
   };
 
   const handleOpenSkuInMateri = () => {
+    setEditorTarget(null);
     setIsAdminViewOpen(false);
+    setSelectedMateriId(null);
     setMateriSubTab('sku');
     setActiveTab('materi');
   };
@@ -405,6 +576,7 @@ export default function App() {
   const handleSaveUser = (updated: UserProfile) => {
     setUser(updated);
     if (!isPembinaTingkatan(updated.tingkatan)) {
+      setEditorTarget(null);
       setIsAdminViewOpen(false);
       setGudep((prev) => ({
         ...prev,
@@ -421,6 +593,162 @@ export default function App() {
       namaPangkalan: updated.namaGudep,
       kota: updated.kota,
     });
+  };
+
+  const showTempAdminNotice = useCallback((msg: string) => {
+    setAdminNotice(msg);
+    window.setTimeout(() => setAdminNotice(''), 3200);
+  }, []);
+
+  // Simpan konten dari ContentEditorPage dan sinkronkan ke Tampilan Umum & Khusus
+  const handleSaveEditorContent = (payload: SaveEditorPayload) => {
+    if (payload.moduleType === 'materi' && payload.materiData) {
+      const data = payload.materiData;
+      if (payload.mode === 'edit' && payload.itemId) {
+        const targetId = payload.itemId;
+        setMateriList((prev) => {
+          const exists = prev.some((m) => m.id === targetId);
+          if (exists) {
+            return prev.map((m) => (m.id === targetId ? { ...m, ...data } : m));
+          }
+          const existingInst = institution.materi.find((m) => m.id === targetId);
+          return [{ id: targetId, completed: existingInst?.completed ?? false, ...data }, ...prev];
+        });
+        setInstitution((prev) => {
+          const exists = prev.materi.some((m) => m.id === targetId);
+          return {
+            ...prev,
+            materi: exists
+              ? prev.materi.map((m) => (m.id === targetId ? { ...m, ...data } : m))
+              : [{ id: targetId, completed: false, ...data }, ...prev.materi],
+          };
+        });
+        showTempAdminNotice(`Materi "${data.title}" berhasil diperbarui.`);
+      } else {
+        const newItem: MateriItem = {
+          id: `custom-mat-${Date.now()}`,
+          completed: false,
+          ...data,
+        };
+        setMateriList((prev) => [newItem, ...prev]);
+        setInstitution((prev) => ({
+          ...prev,
+          materi: [newItem, ...prev.materi],
+        }));
+        showTempAdminNotice(`Materi baru "${data.title}" berhasil ditambahkan.`);
+      }
+      setAdminSectionTab('materi');
+      setEditorTarget(null);
+      return;
+    }
+
+    if (payload.moduleType === 'kegiatan' && payload.kegiatanData) {
+      const data = payload.kegiatanData;
+      if (payload.mode === 'edit' && payload.itemId) {
+        const targetId = payload.itemId;
+        setKegiatanList((prev) => {
+          const exists = prev.some((k) => k.id === targetId);
+          if (exists) {
+            return prev.map((k) => (k.id === targetId ? { ...k, ...data } : k));
+          }
+          const existingInst = institution.kegiatan.find((k) => k.id === targetId);
+          return [{ id: targetId, joined: existingInst?.joined ?? false, ...data }, ...prev];
+        });
+        setInstitution((prev) => {
+          const exists = prev.kegiatan.some((k) => k.id === targetId);
+          return {
+            ...prev,
+            kegiatan: exists
+              ? prev.kegiatan.map((k) => (k.id === targetId ? { ...k, ...data } : k))
+              : [{ id: targetId, joined: false, ...data }, ...prev.kegiatan],
+          };
+        });
+        showTempAdminNotice(`Kegiatan "${data.title}" berhasil diperbarui.`);
+      } else {
+        const newItem: KegiatanItem = {
+          id: `custom-keg-${Date.now()}`,
+          joined: false,
+          ...data,
+        };
+        setKegiatanList((prev) => [newItem, ...prev]);
+        setInstitution((prev) => ({
+          ...prev,
+          kegiatan: [newItem, ...prev.kegiatan],
+        }));
+        showTempAdminNotice(`Kegiatan baru "${data.title}" berhasil ditambahkan.`);
+      }
+      setAdminSectionTab('kegiatan');
+      setEditorTarget(null);
+      return;
+    }
+
+    if (payload.moduleType === 'lab' && payload.labData) {
+      const data = payload.labData;
+      if (payload.mode === 'edit' && payload.itemId) {
+        const targetId = payload.itemId;
+        setLabTasks((prev) => {
+          const exists = prev.some((t) => t.id === targetId);
+          if (exists) {
+            return prev.map((t) => (t.id === targetId ? { ...t, ...data } : t));
+          }
+          const existingInst = institution.labTasks.find((t) => t.id === targetId);
+          return [{ id: targetId, completed: existingInst?.completed ?? false, ...data }, ...prev];
+        });
+        setInstitution((prev) => {
+          const exists = prev.labTasks.some((t) => t.id === targetId);
+          return {
+            ...prev,
+            labTasks: exists
+              ? prev.labTasks.map((t) => (t.id === targetId ? { ...t, ...data } : t))
+              : [{ id: targetId, completed: false, ...data }, ...prev.labTasks],
+          };
+        });
+        showTempAdminNotice(`Tugas Lab "${data.title}" berhasil diperbarui.`);
+      } else {
+        const newItem: LabTaskItem = {
+          id: `custom-lab-${Date.now()}`,
+          completed: false,
+          ...data,
+        };
+        setLabTasks((prev) => [newItem, ...prev]);
+        setInstitution((prev) => ({
+          ...prev,
+          labTasks: [newItem, ...prev.labTasks],
+        }));
+        showTempAdminNotice(`Tugas Lab baru "${data.title}" berhasil ditambahkan.`);
+      }
+      setAdminSectionTab('lab');
+      setEditorTarget(null);
+    }
+  };
+
+  const handleDeleteContent = (moduleType: ContentModuleType, id: string) => {
+    setDeletedContentIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+
+    if (moduleType === 'materi') {
+      setMateriList((prev) => prev.filter((m) => m.id !== id));
+      setInstitution((prev) => ({
+        ...prev,
+        materi: prev.materi.filter((m) => m.id !== id),
+      }));
+      if (selectedMateriId === id) setSelectedMateriId(null);
+    } else if (moduleType === 'kegiatan') {
+      setKegiatanList((prev) => prev.filter((k) => k.id !== id));
+      setInstitution((prev) => ({
+        ...prev,
+        kegiatan: prev.kegiatan.filter((k) => k.id !== id),
+      }));
+      if (selectedKegiatanId === id) setSelectedKegiatanId(null);
+    } else if (moduleType === 'lab') {
+      setLabTasks((prev) => prev.filter((t) => t.id !== id));
+      setInstitution((prev) => ({
+        ...prev,
+        labTasks: prev.labTasks.filter((t) => t.id !== id),
+      }));
+      if (labView.mode === 'task' && labView.taskId === id) {
+        setLabView({ mode: 'grid' });
+      }
+    }
   };
 
   const handleActivateInstitution = (
@@ -445,6 +773,7 @@ export default function App() {
     setIsInstitutionMode(true);
     setNotificationsRead(false);
     setActiveTab('beranda');
+    setEditorTarget(null);
     setIsAdminViewOpen(false);
     return { ok: true };
   };
@@ -452,6 +781,7 @@ export default function App() {
   const handleCompleteAuth = (nextSession: AuthSession, nextUser: UserProfile) => {
     setAuthSession(nextSession);
     setUser(nextUser);
+    setEditorTarget(null);
     setIsAdminViewOpen(false);
     setIsInstitutionMode(false);
     setActiveTab('beranda');
@@ -470,6 +800,7 @@ export default function App() {
       isLoggedIn: false,
       hasCompletedBiodata: false,
     }));
+    setEditorTarget(null);
     setIsAdminViewOpen(false);
     setIsInstitutionMode(false);
     setIsSidebarOpen(false);
@@ -487,6 +818,19 @@ export default function App() {
   }
 
   const skuAchievedCount = skuList.filter((s) => s.achieved).length;
+
+  const editingMateri =
+    editorTarget?.mode === 'edit' && editorTarget.moduleType === 'materi'
+      ? masterMateriList.find((m) => m.id === editorTarget.itemId)
+      : undefined;
+  const editingKegiatan =
+    editorTarget?.mode === 'edit' && editorTarget.moduleType === 'kegiatan'
+      ? masterKegiatanList.find((k) => k.id === editorTarget.itemId)
+      : undefined;
+  const editingLabTask =
+    editorTarget?.mode === 'edit' && editorTarget.moduleType === 'lab'
+      ? masterLabTasks.find((t) => t.id === editorTarget.itemId)
+      : undefined;
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] dark:bg-[#181210] text-[#4E342E] dark:text-[#F5EFE8] flex flex-col transition-colors">
@@ -520,11 +864,7 @@ export default function App() {
         onLogout={handleLogout}
       />
 
-      <main
-        className={`flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5 transition-[padding] ${
-          isWebBannerVisible || isAdMobBannerVisible ? 'pb-40' : 'pb-24'
-        }`}
-      >
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-24">
         {activeTab === 'beranda' && (
           <BerandaPage
             user={user}
@@ -545,17 +885,19 @@ export default function App() {
         {activeTab === 'kegiatan' && (
           <KegiatanPage
             kegiatanList={activeKegiatanList}
+            selectedKegiatanId={selectedKegiatanId}
+            onSelectKegiatan={setSelectedKegiatanId}
             onToggleJoin={handleToggleKegiatanJoin}
           />
         )}
         {activeTab === 'lab' && (
           <LabPage
-            activeTool={activeLabTool}
+            labView={labView}
             labTasks={activeLabTasks}
             isInstitutionMode={effectiveInstitutionMode}
             institutionName={institution.namaPramukaKhusus}
             soundEnabled={appSettings.soundEnabled}
-            onSelectTool={setActiveLabTool}
+            onChangeLabView={setLabView}
             onToggleLabTask={handleToggleLabTask}
           />
         )}
@@ -565,17 +907,39 @@ export default function App() {
             onSelectSubTab={setMateriSubTab}
             materiList={activeMateriList}
             skuList={skuList}
+            selectedMateriId={selectedMateriId}
+            onSelectMateri={setSelectedMateriId}
             onToggleMateriComplete={handleToggleMateriComplete}
             onToggleSku={handleToggleSku}
           />
         )}
         {activeTab === 'profil' &&
           (isAdminViewOpen && isPembina ? (
-            <AdminDashboardPage
-              institution={institution}
-              onUpdateInstitution={handleUpdateInstitution}
-              onBackToProfile={() => setIsAdminViewOpen(false)}
-            />
+            editorTarget ? (
+              <ContentEditorPage
+                key={`${editorTarget.mode}-${editorTarget.moduleType}-${editorTarget.itemId || 'new'}`}
+                target={editorTarget}
+                existingMateri={editingMateri}
+                existingKegiatan={editingKegiatan}
+                existingLabTask={editingLabTask}
+                onSave={handleSaveEditorContent}
+                onCancel={() => setEditorTarget(null)}
+              />
+            ) : (
+              <AdminDashboardPage
+                institution={institution}
+                materiList={masterMateriList}
+                kegiatanList={masterKegiatanList}
+                labTasks={masterLabTasks}
+                activeSection={adminSectionTab}
+                externalNotice={adminNotice}
+                onChangeSection={setAdminSectionTab}
+                onUpdateInstitution={handleUpdateInstitution}
+                onOpenEditor={setEditorTarget}
+                onDeleteContent={handleDeleteContent}
+                onBackToProfile={() => setIsAdminViewOpen(false)}
+              />
+            )
           ) : (
             <ProfilPage
               user={user}
@@ -588,6 +952,7 @@ export default function App() {
               onSaveUser={handleSaveUser}
               onOpenAdminDashboard={() => {
                 if (isPembinaTingkatan(user.tingkatan)) {
+                  setEditorTarget(null);
                   setIsAdminViewOpen(true);
                 }
               }}
@@ -596,20 +961,7 @@ export default function App() {
               onLogout={handleLogout}
             />
           ))}
-
       </main>
-
-      <AdsterraBanner
-        enabled
-        hidden={activeTab === 'profil' && isAdminViewOpen}
-        onVisibilityChange={setIsWebBannerVisible}
-      />
-
-      <AdMobBanner
-        enabled
-        hidden={activeTab === 'profil' && isAdminViewOpen}
-        onVisibilityChange={setIsAdMobBannerVisible}
-      />
 
       <BottomNav activeTab={activeTab} onSelectTab={handleSelectTab} />
     </div>

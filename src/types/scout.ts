@@ -57,13 +57,28 @@ export interface DailyCheckinState {
   weeklyDates: string[];
 }
 
+export type ContentModuleType = 'materi' | 'kegiatan' | 'lab';
+
+export interface EditorTarget {
+  mode: 'create' | 'edit';
+  moduleType: ContentModuleType;
+  itemId?: string;
+}
+
+export type LabViewState =
+  | { mode: 'grid' }
+  | { mode: 'tool'; tool: LabToolKey }
+  | { mode: 'task'; taskId: string };
+
 export interface MateriItem {
   id: string;
   title: string;
-  category: MateriCategory;
+  category: MateriCategory | string;
   duration: string;
   summary: string;
   points: string[];
+  contentHtml?: string;
+  updatedAt?: string;
   completed: boolean;
 }
 
@@ -84,6 +99,8 @@ export interface KegiatanItem {
   location: string;
   category: string;
   status: KegiatanStatus;
+  contentHtml?: string;
+  updatedAt?: string;
   joined: boolean;
 }
 
@@ -91,8 +108,11 @@ export interface LabTaskItem {
   id: string;
   title: string;
   tool: LabToolKey;
+  category?: string;
   instruction: string;
   points: number;
+  contentHtml?: string;
+  updatedAt?: string;
   completed: boolean;
 }
 

@@ -1,34 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FAF8F5"
-    android:orientation="vertical">
+    android:background="#FAF8F5">
 
-    <!-- Area utama aplikasi WebView: selalu bebas hambatan dan tidak tertutup banner -->
     <WebView
         android:id="@+id/mainWebView"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
+        android:layout_height="match_parent" />
 
-    <!-- Garis pemisah tipis antara WebView dan banner bawah -->
-    <View
-        android:id="@+id/adBannerDivider"
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="#D8CEC4"
-        android:visibility="gone" />
-
-    <!-- SATU wadah banner statis 320x50 di bagian bawah layar; tersembunyi (GONE) saat gagal/ditinjau -->
-    <FrameLayout
-        android:id="@+id/adBannerContainer"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="#FAF8F5"
-        android:gravity="center"
-        android:paddingTop="4dp"
-        android:paddingBottom="4dp"
-        android:visibility="gone" />
-
-</LinearLayout>
+</FrameLayout>

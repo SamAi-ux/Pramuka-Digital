@@ -6,16 +6,6 @@
     "androidScheme": "https"
   },
   "android": {
-    "appendUserAgent": "PramukaWrapperAdMob",
     "allowMixedContent": false
-  },
-  "plugins": {
-    "AdMob": {
-      "appId": "ca-app-pub-5927777649196975~5430245367",
-      "bannerAdId": "ca-app-pub-5927777649196975/9096876257",
-      "adFormat": "BANNER",
-      "position": "BOTTOM_CENTER",
-      "bannerOnly": true
-    }
   }
 }

@@ -5,48 +5,76 @@ import {
   CalendarDays,
   Check,
   Compass,
+  FilePlus2,
   Pencil,
-  PlusCircle,
+  Search,
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
-import { FormEvent, useState } from 'react';
-import { TOOLBOX_TOOLS } from '../data/initialData';
+import { FormEvent, useMemo, useState } from 'react';
 import {
+  ContentModuleType,
+  EditorTarget,
   InstitutionConfig,
   KegiatanItem,
-  KegiatanStatus,
   LabTaskItem,
-  LabToolKey,
-  MateriCategory,
   MateriItem,
 } from '../types/scout';
+import { stripHtmlToText } from '../utils/richContent';
+
+export type AdminSectionTab = 'materi' | 'kegiatan' | 'lab' | 'lembaga';
 
 interface AdminDashboardPageProps {
   institution: InstitutionConfig;
+  materiList: MateriItem[];
+  kegiatanList: KegiatanItem[];
+  labTasks: LabTaskItem[];
+  activeSection: AdminSectionTab;
+  externalNotice?: string;
+  onChangeSection: (section: AdminSectionTab) => void;
   onUpdateInstitution: (updated: InstitutionConfig) => void;
+  onOpenEditor: (target: EditorTarget) => void;
+  onDeleteContent: (moduleType: ContentModuleType, id: string) => void;
   onBackToProfile: () => void;
 }
 
-type AdminSectionTab = 'lembaga' | 'materi' | 'kegiatan' | 'lab';
-
-const MATERI_CATEGORIES: MateriCategory[] = [
-  'Kepramukaan',
-  'Pioneering & Sandi',
-  'Kesehatan & Survival',
-];
-
-const KEGIATAN_STATUSES: KegiatanStatus[] = ['Wajib', 'Terjadwal', 'Selesai'];
+function getSourceBadge(id: string): { label: string; tone: string } {
+  if (id.startsWith('inst-')) {
+    return {
+      label: 'Lembaga',
+      tone: 'bg-cokelat/12 dark:bg-[#E8C597]/15 text-cokelat dark:text-[#E8C597]',
+    };
+  }
+  if (id.startsWith('custom-')) {
+    return {
+      label: 'Baru',
+      tone: 'bg-hijau/15 text-hijau dark:text-[#81C784]',
+    };
+  }
+  return {
+    label: 'Bawaan',
+    tone: 'bg-khaki/25 dark:bg-[#3E2D26] text-cokelat/85 dark:text-[#D9C7BF]',
+  };
+}
 
 export function AdminDashboardPage({
   institution,
+  materiList,
+  kegiatanList,
+  labTasks,
+  activeSection,
+  externalNotice,
+  onChangeSection,
   onUpdateInstitution,
+  onOpenEditor,
+  onDeleteContent,
   onBackToProfile,
 }: AdminDashboardPageProps) {
-  const [sectionTab, setSectionTab] = useState<AdminSectionTab>('lembaga');
   const [notice, setNotice] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
 
-  // 1. Lembaga, PIN & Pengumuman Khusus state
+  // Pengaturan Lembaga, PIN & Pengumuman Khusus
   const [namaPramukaKhusus, setNamaPramukaKhusus] = useState(institution.namaPramukaKhusus);
   const [namaGudep, setNamaGudep] = useState(institution.namaGudep);
   const [nomorGudep, setNomorGudep] = useState(institution.nomorGudep);
@@ -58,34 +86,16 @@ export function AdminDashboardPage({
   const [pengumumanIsi, setPengumumanIsi] = useState(institution.pengumumanIsi || '');
   const [pengumumanExpiresAt, setPengumumanExpiresAt] = useState(() => {
     const parsed = Date.parse(institution.pengumumanExpiresAt);
-    const d = Number.isNaN(parsed) ? new Date(Date.now() + 24 * 60 * 60 * 1000) : new Date(parsed);
+    const d = Number.isNaN(parsed)
+      ? new Date(Date.now() + 24 * 60 * 60 * 1000)
+      : new Date(parsed);
     const pad = (n: number) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
+      d.getHours()
+    )}:${pad(d.getMinutes())}`;
   });
 
-  // 2. Materi form state (Add / Edit)
-  const [editingMateriId, setEditingMateriId] = useState<string | null>(null);
-  const [matTitle, setMatTitle] = useState('');
-  const [matCategory, setMatCategory] = useState<MateriCategory>('Kepramukaan');
-  const [matDuration, setMatDuration] = useState('8 menit baca');
-  const [matSummary, setMatSummary] = useState('');
-  const [matPoints, setMatPoints] = useState('');
-
-  // 3. Kegiatan form state (Add / Edit)
-  const [editingKegiatanId, setEditingKegiatanId] = useState<string | null>(null);
-  const [kegTitle, setKegTitle] = useState('');
-  const [kegDate, setKegDate] = useState('');
-  const [kegTime, setKegTime] = useState('');
-  const [kegLocation, setKegLocation] = useState('');
-  const [kegCategory, setKegCategory] = useState('Latihan Khusus');
-  const [kegStatus, setKegStatus] = useState<KegiatanStatus>('Wajib');
-
-  // 4. Lab Task form state (Add / Edit)
-  const [editingLabId, setEditingLabId] = useState<string | null>(null);
-  const [labTitle, setLabTitle] = useState('');
-  const [labTool, setLabTool] = useState<LabToolKey>('kompas');
-  const [labInstruction, setLabInstruction] = useState('');
-  const [labPoints, setLabPoints] = useState(20);
+  const activeNotice = notice || externalNotice || '';
 
   const showNotice = (msg: string) => {
     setNotice(msg);
@@ -96,7 +106,9 @@ export function AdminDashboardPage({
     const d = new Date(Date.now() + minutes * 60 * 1000);
     const pad = (n: number) => String(n).padStart(2, '0');
     setPengumumanExpiresAt(
-      `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+      `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
+        d.getHours()
+      )}:${pad(d.getMinutes())}`
     );
   };
 
@@ -121,211 +133,92 @@ export function AdminDashboardPage({
     showNotice('Identitas Gudep, Pengumuman Khusus, dan PIN Akses berhasil disimpan.');
   };
 
-  const resetMateriForm = () => {
-    setEditingMateriId(null);
-    setMatTitle('');
-    setMatCategory('Kepramukaan');
-    setMatDuration('8 menit baca');
-    setMatSummary('');
-    setMatPoints('');
-  };
+  const query = searchQuery.trim().toLowerCase();
 
-  const handleSaveMateri = (e: FormEvent) => {
-    e.preventDefault();
-    if (!matTitle.trim() || !matSummary.trim()) return;
-    const parsedPoints = matPoints
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean);
+  const filteredMateri = useMemo(
+    () =>
+      !query
+        ? materiList
+        : materiList.filter(
+            (m) =>
+              m.title.toLowerCase().includes(query) ||
+              m.category.toLowerCase().includes(query)
+          ),
+    [materiList, query]
+  );
 
-    if (editingMateriId) {
-      const updatedList = institution.materi.map((item) =>
-        item.id === editingMateriId
-          ? {
-              ...item,
-              title: matTitle.trim(),
-              category: matCategory,
-              duration: matDuration.trim() || '8 menit baca',
-              summary: matSummary.trim(),
-              points: parsedPoints.length > 0 ? parsedPoints : item.points,
-            }
-          : item
+  const filteredKegiatan = useMemo(
+    () =>
+      !query
+        ? kegiatanList
+        : kegiatanList.filter(
+            (k) =>
+              k.title.toLowerCase().includes(query) ||
+              k.category.toLowerCase().includes(query) ||
+              k.location.toLowerCase().includes(query)
+          ),
+    [kegiatanList, query]
+  );
+
+  const filteredLab = useMemo(
+    () =>
+      !query
+        ? labTasks
+        : labTasks.filter(
+            (t) =>
+              t.title.toLowerCase().includes(query) ||
+              t.tool.toLowerCase().includes(query) ||
+              (t.category || '').toLowerCase().includes(query)
+          ),
+    [labTasks, query]
+  );
+
+  const renderDeleteControls = (
+    moduleType: ContentModuleType,
+    itemId: string,
+    itemTitle: string
+  ) => {
+    const deleteKey = `${moduleType}:${itemId}`;
+    if (confirmDeleteKey === deleteKey) {
+      return (
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              onDeleteContent(moduleType, itemId);
+              setConfirmDeleteKey(null);
+              showNotice(`"${itemTitle}" dihapus dari daftar.`);
+            }}
+            className="min-h-[38px] px-2.5 rounded-xl bg-merah text-krem text-xs font-semibold hover:bg-merah/90"
+          >
+            Hapus
+          </button>
+          <button
+            type="button"
+            onClick={() => setConfirmDeleteKey(null)}
+            className="min-h-[38px] px-2.5 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] text-xs font-semibold text-cokelat dark:text-[#F5EFE8]"
+          >
+            Batal
+          </button>
+        </div>
       );
-      onUpdateInstitution({ ...institution, materi: updatedList });
-      showNotice('Materi lembaga diperbarui.');
-    } else {
-      const newMateri: MateriItem = {
-        id: `inst-mat-${Date.now()}`,
-        title: matTitle.trim(),
-        category: matCategory,
-        duration: matDuration.trim() || '8 menit baca',
-        summary: matSummary.trim(),
-        points:
-          parsedPoints.length > 0
-            ? parsedPoints
-            : ['Materi khusus disusun oleh Pembina Gudep.'],
-        completed: false,
-      };
-      onUpdateInstitution({
-        ...institution,
-        materi: [newMateri, ...institution.materi],
-      });
-      showNotice('Materi baru ditambahkan.');
     }
-    resetMateriForm();
-  };
 
-  const handleStartEditMateri = (item: MateriItem) => {
-    setEditingMateriId(item.id);
-    setMatTitle(item.title);
-    setMatCategory(item.category);
-    setMatDuration(item.duration);
-    setMatSummary(item.summary);
-    setMatPoints(item.points.join('\n'));
-  };
-
-  const handleDeleteMateri = (id: string) => {
-    onUpdateInstitution({
-      ...institution,
-      materi: institution.materi.filter((m) => m.id !== id),
-    });
-    if (editingMateriId === id) resetMateriForm();
-    showNotice('Materi dihapus.');
-  };
-
-  const resetKegiatanForm = () => {
-    setEditingKegiatanId(null);
-    setKegTitle('');
-    setKegDate('');
-    setKegTime('');
-    setKegLocation('');
-    setKegCategory('Latihan Khusus');
-    setKegStatus('Wajib');
-  };
-
-  const handleSaveKegiatan = (e: FormEvent) => {
-    e.preventDefault();
-    if (!kegTitle.trim() || !kegDate.trim() || !kegLocation.trim()) return;
-
-    if (editingKegiatanId) {
-      const updatedList = institution.kegiatan.map((item) =>
-        item.id === editingKegiatanId
-          ? {
-              ...item,
-              title: kegTitle.trim(),
-              date: kegDate.trim(),
-              time: kegTime.trim() || '14.30 WIB',
-              location: kegLocation.trim(),
-              category: kegCategory.trim() || 'Latihan Khusus',
-              status: kegStatus,
-            }
-          : item
-      );
-      onUpdateInstitution({ ...institution, kegiatan: updatedList });
-      showNotice('Kegiatan lembaga diperbarui.');
-    } else {
-      const newKegiatan: KegiatanItem = {
-        id: `inst-keg-${Date.now()}`,
-        title: kegTitle.trim(),
-        date: kegDate.trim(),
-        time: kegTime.trim() || '14.30 WIB',
-        location: kegLocation.trim(),
-        category: kegCategory.trim() || 'Latihan Khusus',
-        status: kegStatus,
-        joined: false,
-      };
-      onUpdateInstitution({
-        ...institution,
-        kegiatan: [newKegiatan, ...institution.kegiatan],
-      });
-      showNotice('Kegiatan baru ditambahkan.');
-    }
-    resetKegiatanForm();
-  };
-
-  const handleStartEditKegiatan = (item: KegiatanItem) => {
-    setEditingKegiatanId(item.id);
-    setKegTitle(item.title);
-    setKegDate(item.date);
-    setKegTime(item.time);
-    setKegLocation(item.location);
-    setKegCategory(item.category);
-    setKegStatus(item.status);
-  };
-
-  const handleDeleteKegiatan = (id: string) => {
-    onUpdateInstitution({
-      ...institution,
-      kegiatan: institution.kegiatan.filter((k) => k.id !== id),
-    });
-    if (editingKegiatanId === id) resetKegiatanForm();
-    showNotice('Kegiatan dihapus.');
-  };
-
-  const resetLabForm = () => {
-    setEditingLabId(null);
-    setLabTitle('');
-    setLabTool('kompas');
-    setLabInstruction('');
-    setLabPoints(20);
-  };
-
-  const handleSaveLabTask = (e: FormEvent) => {
-    e.preventDefault();
-    if (!labTitle.trim() || !labInstruction.trim()) return;
-
-    if (editingLabId) {
-      const updatedList = institution.labTasks.map((item) =>
-        item.id === editingLabId
-          ? {
-              ...item,
-              title: labTitle.trim(),
-              tool: labTool,
-              instruction: labInstruction.trim(),
-              points: Math.max(5, Number(labPoints) || 10),
-            }
-          : item
-      );
-      onUpdateInstitution({ ...institution, labTasks: updatedList });
-      showNotice('Tugas Lab diperbarui.');
-    } else {
-      const newTask: LabTaskItem = {
-        id: `inst-lab-${Date.now()}`,
-        title: labTitle.trim(),
-        tool: labTool,
-        instruction: labInstruction.trim(),
-        points: Math.max(5, Number(labPoints) || 10),
-        completed: false,
-      };
-      onUpdateInstitution({
-        ...institution,
-        labTasks: [newTask, ...institution.labTasks],
-      });
-      showNotice('Tugas Lab baru ditambahkan.');
-    }
-    resetLabForm();
-  };
-
-  const handleStartEditLab = (item: LabTaskItem) => {
-    setEditingLabId(item.id);
-    setLabTitle(item.title);
-    setLabTool(item.tool);
-    setLabInstruction(item.instruction);
-    setLabPoints(item.points);
-  };
-
-  const handleDeleteLab = (id: string) => {
-    onUpdateInstitution({
-      ...institution,
-      labTasks: institution.labTasks.filter((t) => t.id !== id),
-    });
-    if (editingLabId === id) resetLabForm();
-    showNotice('Tugas Lab dihapus.');
+    return (
+      <button
+        type="button"
+        onClick={() => setConfirmDeleteKey(deleteKey)}
+        aria-label={`Hapus ${itemTitle}`}
+        className="min-h-[40px] min-w-[40px] rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] text-merah hover:bg-merah/10 flex items-center justify-center shrink-0"
+      >
+        <Trash2 className="w-4 h-4" />
+      </button>
+    );
   };
 
   return (
     <div className="space-y-4">
-      {/* Header Halaman Terpisah Dashboard Admin */}
+      {/* Header Dasbor Master Pembina */}
       <section className="rounded-2xl bg-cokelat text-krem p-4 sm:p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
@@ -339,35 +232,54 @@ export function AdminDashboardPage({
 
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-merah text-krem text-xs font-semibold">
             <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Dashboard Admin Pembina</span>
+            <span>Master Panel Pembina</span>
           </span>
         </div>
 
         <div className="space-y-0.5">
           <h1 className="font-display text-xl sm:text-2xl font-bold text-krem">
-            {institution.namaPramukaKhusus}
+            Dasbor Kelola Konten · {institution.namaPramukaKhusus}
           </h1>
           <p className="text-xs text-krem/80">
-            Gudep {institution.nomorGudep} · {institution.namaGudep} · PIN Akses Khusus:{' '}
-            <span className="font-mono font-bold text-krem">{institution.pinAkses}</span>
+            Seluruh konten bawaan maupun konten baru terdaftar di sini. Pilih Edit atau Tambah Baru untuk membuka editor terpadu.
           </p>
         </div>
 
-        <div className="grid grid-cols-4 gap-1.5 pt-1">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1">
           {[
-            { id: 'lembaga' as const, label: 'Lembaga', icon: Building2 },
-            { id: 'materi' as const, label: 'Materi', icon: BookOpen },
-            { id: 'kegiatan' as const, label: 'Kegiatan', icon: CalendarDays },
-            { id: 'lab' as const, label: 'Tugas Lab', icon: Compass },
+            {
+              id: 'materi' as const,
+              label: `Materi (${materiList.length})`,
+              icon: BookOpen,
+            },
+            {
+              id: 'kegiatan' as const,
+              label: `Kegiatan (${kegiatanList.length})`,
+              icon: CalendarDays,
+            },
+            {
+              id: 'lab' as const,
+              label: `Tugas Lab (${labTasks.length})`,
+              icon: Compass,
+            },
+            {
+              id: 'lembaga' as const,
+              label: 'Lembaga & PIN',
+              icon: Building2,
+            },
           ].map((tab) => {
             const Icon = tab.icon;
-            const active = sectionTab === tab.id;
+            const active = activeSection === tab.id;
             return (
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setSectionTab(tab.id)}
-                className={`min-h-[42px] px-2 py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+                onClick={() => {
+                  setConfirmDeleteKey(null);
+                  setSearchQuery('');
+                  onChangeSection(tab.id);
+                }}
+                className={`min-h-[42px] px-2.5 py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
                   active
                     ? 'bg-krem text-cokelat'
                     : 'bg-krem/12 text-krem hover:bg-krem/20'
@@ -381,31 +293,258 @@ export function AdminDashboardPage({
         </div>
       </section>
 
-      {notice && (
-        <div className="rounded-2xl bg-hijau/15 border border-hijau/35 px-4 py-3 text-xs font-semibold text-hijau flex items-center gap-2">
+      {activeNotice && (
+        <div className="rounded-2xl bg-hijau/15 border border-hijau/35 px-4 py-3 text-xs font-semibold text-hijau dark:text-[#81C784] flex items-center gap-2">
           <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>{notice}</span>
+          <span>{activeNotice}</span>
         </div>
       )}
 
-      {/* Tab 1: Pengaturan Lembaga, Gudep & PIN */}
-      {sectionTab === 'lembaga' && (
+      {/* Pusat Daftar Item Konten (Tanpa Form Menumpuk) */}
+      {activeSection !== 'lembaga' && (
+        <section className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] overflow-hidden">
+          <div className="p-4 sm:p-5 border-b border-khaki/25 dark:border-[#3E2D26] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="relative flex-1">
+              <Search
+                className="w-4 h-4 text-cokelat/50 dark:text-[#B8A39B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={`Cari ${
+                  activeSection === 'materi'
+                    ? 'materi'
+                    : activeSection === 'kegiatan'
+                    ? 'kegiatan'
+                    : 'tugas lab'
+                }...`}
+                className="w-full min-h-[42px] pl-9 pr-3 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] text-xs sm:text-sm text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() =>
+                onOpenEditor({
+                  mode: 'create',
+                  moduleType: activeSection,
+                })
+              }
+              className="min-h-[42px] px-4 py-2 rounded-xl bg-hijau hover:bg-hijau/90 text-krem text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors"
+            >
+              <FilePlus2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Tambah Baru</span>
+            </button>
+          </div>
+
+          {/* Daftar Materi (Bawaan + Baru) */}
+          {activeSection === 'materi' && (
+            <div className="divide-y divide-khaki/25 dark:divide-[#3E2D26]">
+              {filteredMateri.length === 0 ? (
+                <p className="p-6 text-center text-xs text-cokelat/70 dark:text-[#B8A39B]">
+                  Tidak ada materi yang sesuai pencarian.
+                </p>
+              ) : (
+                filteredMateri.map((item) => {
+                  const badge = getSourceBadge(item.id);
+                  const preview =
+                    stripHtmlToText(item.contentHtml || '') || item.summary;
+                  return (
+                    <div
+                      key={item.id}
+                      className="p-4 flex items-center justify-between gap-3 hover:bg-krem/50 dark:hover:bg-[#1B1310]/50 transition-colors"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                          <span className={`px-2 py-0.5 rounded-md font-semibold ${badge.tone}`}>
+                            {badge.label}
+                          </span>
+                          <span className="font-semibold text-hijau dark:text-[#81C784]">
+                            {item.category}
+                          </span>
+                          <span className="text-cokelat/60 dark:text-[#B8A39B]">
+                            · {item.duration}
+                          </span>
+                        </div>
+                        <p className="font-display font-bold text-sm text-cokelat dark:text-[#F5EFE8] truncate">
+                          {item.title}
+                        </p>
+                        <p className="text-xs text-cokelat/70 dark:text-[#B8A39B] truncate">
+                          {preview}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onOpenEditor({
+                              mode: 'edit',
+                              moduleType: 'materi',
+                              itemId: item.id,
+                            })
+                          }
+                          className="min-h-[40px] px-3 py-1.5 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] hover:border-cokelat text-xs font-semibold text-cokelat dark:text-[#F5EFE8] flex items-center gap-1.5"
+                        >
+                          <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Edit</span>
+                        </button>
+                        {renderDeleteControls('materi', item.id, item.title)}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+
+          {/* Daftar Kegiatan (Bawaan + Baru) */}
+          {activeSection === 'kegiatan' && (
+            <div className="divide-y divide-khaki/25 dark:divide-[#3E2D26]">
+              {filteredKegiatan.length === 0 ? (
+                <p className="p-6 text-center text-xs text-cokelat/70 dark:text-[#B8A39B]">
+                  Tidak ada kegiatan yang sesuai pencarian.
+                </p>
+              ) : (
+                filteredKegiatan.map((item) => {
+                  const badge = getSourceBadge(item.id);
+                  return (
+                    <div
+                      key={item.id}
+                      className="p-4 flex items-center justify-between gap-3 hover:bg-krem/50 dark:hover:bg-[#1B1310]/50 transition-colors"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                          <span className={`px-2 py-0.5 rounded-md font-semibold ${badge.tone}`}>
+                            {badge.label}
+                          </span>
+                          <span
+                            className={`font-semibold ${
+                              item.status === 'Wajib'
+                                ? 'text-merah dark:text-[#F28B82]'
+                                : item.status === 'Terjadwal'
+                                ? 'text-hijau dark:text-[#81C784]'
+                                : 'text-cokelat/60 dark:text-[#B8A39B]'
+                            }`}
+                          >
+                            {item.status} · {item.category}
+                          </span>
+                        </div>
+                        <p className="font-display font-bold text-sm text-cokelat dark:text-[#F5EFE8] truncate">
+                          {item.title}
+                        </p>
+                        <p className="text-xs text-cokelat/70 dark:text-[#B8A39B] truncate">
+                          {item.date} · {item.time} · {item.location}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onOpenEditor({
+                              mode: 'edit',
+                              moduleType: 'kegiatan',
+                              itemId: item.id,
+                            })
+                          }
+                          className="min-h-[40px] px-3 py-1.5 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] hover:border-cokelat text-xs font-semibold text-cokelat dark:text-[#F5EFE8] flex items-center gap-1.5"
+                        >
+                          <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Edit</span>
+                        </button>
+                        {renderDeleteControls('kegiatan', item.id, item.title)}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+
+          {/* Daftar Tugas Lab (Bawaan + Baru) */}
+          {activeSection === 'lab' && (
+            <div className="divide-y divide-khaki/25 dark:divide-[#3E2D26]">
+              {filteredLab.length === 0 ? (
+                <p className="p-6 text-center text-xs text-cokelat/70 dark:text-[#B8A39B]">
+                  Tidak ada tugas lab yang sesuai pencarian.
+                </p>
+              ) : (
+                filteredLab.map((task) => {
+                  const badge = getSourceBadge(task.id);
+                  const preview =
+                    stripHtmlToText(task.contentHtml || '') || task.instruction;
+                  return (
+                    <div
+                      key={task.id}
+                      className="p-4 flex items-center justify-between gap-3 hover:bg-krem/50 dark:hover:bg-[#1B1310]/50 transition-colors"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                          <span className={`px-2 py-0.5 rounded-md font-semibold ${badge.tone}`}>
+                            {badge.label}
+                          </span>
+                          <span className="font-semibold text-hijau dark:text-[#81C784] uppercase">
+                            Alat: {task.tool} · +{task.points} Poin
+                          </span>
+                        </div>
+                        <p className="font-display font-bold text-sm text-cokelat dark:text-[#F5EFE8] truncate">
+                          {task.title}
+                        </p>
+                        <p className="text-xs text-cokelat/70 dark:text-[#B8A39B] truncate">
+                          {preview}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onOpenEditor({
+                              mode: 'edit',
+                              moduleType: 'lab',
+                              itemId: task.id,
+                            })
+                          }
+                          className="min-h-[40px] px-3 py-1.5 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] hover:border-cokelat text-xs font-semibold text-cokelat dark:text-[#F5EFE8] flex items-center gap-1.5"
+                        >
+                          <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Edit</span>
+                        </button>
+                        {renderDeleteControls('lab', task.id, task.title)}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Tab Pengaturan Lembaga, Gudep, PIN & Pengumuman */}
+      {activeSection === 'lembaga' && (
         <form
           onSubmit={handleSaveLembaga}
           className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-4 sm:p-5 space-y-4"
         >
           <div>
-            <h2 className="font-display text-base sm:text-lg font-bold text-cokelat">
+            <h2 className="font-display text-base sm:text-lg font-bold text-cokelat dark:text-[#F5EFE8]">
               Identitas Lembaga & PIN Akses Pramuka Khusus
             </h2>
             <p className="text-xs text-cokelat/75 dark:text-[#B8A39B] mt-0.5">
-              Siswa menggunakan PIN di bawah ini pada menu Profil untuk masuk ke aplikasi khusus lembaga Anda.
+              Siswa menggunakan PIN di bawah ini pada menu Sidebar atau Profil untuk membuka tampilan khusus lembaga.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div className="sm:col-span-2">
-              <label htmlFor="adm-nama-khusus" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
+              <label
+                htmlFor="adm-nama-khusus"
+                className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1"
+              >
                 Nama Pramuka Khusus (Identitas Aplikasi Lembaga)
               </label>
               <input
@@ -419,7 +558,10 @@ export function AdminDashboardPage({
             </div>
 
             <div>
-              <label htmlFor="adm-nama-gudep" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
+              <label
+                htmlFor="adm-nama-gudep"
+                className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1"
+              >
                 Nama Gudep / Pangkalan
               </label>
               <input
@@ -433,7 +575,10 @@ export function AdminDashboardPage({
             </div>
 
             <div>
-              <label htmlFor="adm-nomor-gudep" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
+              <label
+                htmlFor="adm-nomor-gudep"
+                className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1"
+              >
                 Nomor Gudep
               </label>
               <input
@@ -447,7 +592,10 @@ export function AdminDashboardPage({
             </div>
 
             <div>
-              <label htmlFor="adm-kota" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
+              <label
+                htmlFor="adm-kota"
+                className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1"
+              >
                 Kota / Kwarcab
               </label>
               <input
@@ -461,7 +609,10 @@ export function AdminDashboardPage({
             </div>
 
             <div>
-              <label htmlFor="adm-pin-khusus" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
+              <label
+                htmlFor="adm-pin-khusus"
+                className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1"
+              >
                 PIN Akses Pramuka Khusus
               </label>
               <input
@@ -475,9 +626,9 @@ export function AdminDashboardPage({
               />
             </div>
 
-            <div className="sm:col-span-2 pt-2 border-t border-khaki/25 space-y-3">
+            <div className="sm:col-span-2 pt-2 border-t border-khaki/25 dark:border-[#3E2D26] space-y-3">
               <div>
-                <h3 className="font-display text-sm font-bold text-cokelat">
+                <h3 className="font-display text-sm font-bold text-cokelat dark:text-[#F5EFE8]">
                   Kartu Pengumuman Khusus Pembina
                 </h3>
                 <p className="text-xs text-cokelat/70 dark:text-[#B8A39B]">
@@ -486,7 +637,10 @@ export function AdminDashboardPage({
               </div>
 
               <div>
-                <label htmlFor="adm-ann-title" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
+                <label
+                  htmlFor="adm-ann-title"
+                  className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1"
+                >
                   Judul Pengumuman
                 </label>
                 <input
@@ -500,7 +654,10 @@ export function AdminDashboardPage({
               </div>
 
               <div>
-                <label htmlFor="adm-ann-body" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
+                <label
+                  htmlFor="adm-ann-body"
+                  className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1"
+                >
                   Isi Pengumuman Pembina
                 </label>
                 <textarea
@@ -514,7 +671,10 @@ export function AdminDashboardPage({
               </div>
 
               <div className="space-y-2">
-                <label htmlFor="adm-ann-expiry" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF]">
+                <label
+                  htmlFor="adm-ann-expiry"
+                  className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF]"
+                >
                   Batas Waktu Tampil Pengumuman
                 </label>
                 <input
@@ -547,7 +707,7 @@ export function AdminDashboardPage({
             </div>
           </div>
 
-          <div className="pt-2 border-t border-khaki/25 flex justify-end">
+          <div className="pt-2 border-t border-khaki/25 dark:border-[#3E2D26] flex justify-end">
             <button
               type="submit"
               className="min-h-[44px] px-5 py-2 rounded-xl bg-hijau text-krem text-sm font-semibold hover:bg-hijau/90 transition-colors"
@@ -556,428 +716,6 @@ export function AdminDashboardPage({
             </button>
           </div>
         </form>
-      )}
-
-      {/* Tab 2: Edit & Tambah Materi */}
-      {sectionTab === 'materi' && (
-        <div className="space-y-4">
-          <form
-            onSubmit={handleSaveMateri}
-            className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-4 sm:p-5 space-y-3.5"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-base font-bold text-cokelat flex items-center gap-2">
-                <PlusCircle className="w-4 h-4 text-hijau" aria-hidden="true" />
-                <span>{editingMateriId ? 'Edit Materi Lembaga' : 'Tambah Materi Lembaga'}</span>
-              </h2>
-              {editingMateriId && (
-                <button
-                  type="button"
-                  onClick={resetMateriForm}
-                  className="text-xs font-semibold text-merah underline"
-                >
-                  Batal Edit
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="sm:col-span-2">
-                <label htmlFor="adm-mat-title" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
-                  Judul Materi
-                </label>
-                <input
-                  id="adm-mat-title"
-                  type="text"
-                  value={matTitle}
-                  onChange={(e) => setMatTitle(e.target.value)}
-                  placeholder="Contoh: Peraturan Baris-Berbaris Khusus"
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8]"
-                  required
-                />
-              </div>
-
-              <div>
-                <label htmlFor="adm-mat-cat" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
-                  Kategori
-                </label>
-                <select
-                  id="adm-mat-cat"
-                  value={matCategory}
-                  onChange={(e) => setMatCategory(e.target.value as MateriCategory)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8]"
-                >
-                  {MATERI_CATEGORIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label htmlFor="adm-mat-dur" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
-                  Durasi
-                </label>
-                <input
-                  id="adm-mat-dur"
-                  type="text"
-                  value={matDuration}
-                  onChange={(e) => setMatDuration(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8]"
-                />
-              </div>
-
-              <div className="sm:col-span-2">
-                <label htmlFor="adm-mat-sum" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
-                  Ringkasan Materi
-                </label>
-                <textarea
-                  id="adm-mat-sum"
-                  rows={2}
-                  value={matSummary}
-                  onChange={(e) => setMatSummary(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8]"
-                  required
-                />
-              </div>
-
-              <div className="sm:col-span-2">
-                <label htmlFor="adm-mat-pts" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
-                  Poin Materi (satu per baris)
-                </label>
-                <textarea
-                  id="adm-mat-pts"
-                  rows={2}
-                  value={matPoints}
-                  onChange={(e) => setMatPoints(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8]"
-                />
-              </div>
-            </div>
-
-            <div className="flex justify-end">
-              <button
-                type="submit"
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-hijau text-krem text-xs sm:text-sm font-semibold hover:bg-hijau/90"
-              >
-                {editingMateriId ? 'Simpan Perubahan Materi' : 'Tambah Materi'}
-              </button>
-            </div>
-          </form>
-
-          <div className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] divide-y divide-khaki/25 dark:divide-[#3E2D26]">
-            {institution.materi.map((item) => (
-              <div key={item.id} className="p-4 flex items-start justify-between gap-3">
-                <div className="min-w-0 space-y-0.5">
-                  <p className="text-xs text-hijau font-medium">
-                    {item.category} · {item.duration}
-                  </p>
-                  <p className="font-display font-bold text-sm text-cokelat dark:text-[#F5EFE8]">{item.title}</p>
-                  <p className="text-xs text-cokelat/75 dark:text-[#B8A39B]">{item.summary}</p>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => handleStartEditMateri(item)}
-                    aria-label={`Edit ${item.title}`}
-                    className="min-h-[40px] min-w-[40px] rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] text-cokelat dark:text-[#F5EFE8] hover:bg-khaki/20 flex items-center justify-center"
-                  >
-                    <Pencil className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteMateri(item.id)}
-                    aria-label={`Hapus ${item.title}`}
-                    className="min-h-[40px] min-w-[40px] rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] text-merah hover:bg-merah/10 flex items-center justify-center"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Tab 3: Edit & Tambah Kegiatan */}
-      {sectionTab === 'kegiatan' && (
-        <div className="space-y-4">
-          <form
-            onSubmit={handleSaveKegiatan}
-            className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-4 sm:p-5 space-y-3.5"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-base font-bold text-cokelat flex items-center gap-2">
-                <PlusCircle className="w-4 h-4 text-hijau" aria-hidden="true" />
-                <span>{editingKegiatanId ? 'Edit Kegiatan Lembaga' : 'Tambah Kegiatan Lembaga'}</span>
-              </h2>
-              {editingKegiatanId && (
-                <button
-                  type="button"
-                  onClick={resetKegiatanForm}
-                  className="text-xs font-semibold text-merah underline"
-                >
-                  Batal Edit
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="sm:col-span-2">
-                <label htmlFor="adm-keg-title" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
-                  Nama Kegiatan
-                </label>
-                <input
-                  id="adm-keg-title"
-                  type="text"
-                  value={kegTitle}
-                  onChange={(e) => setKegTitle(e.target.value)}
-                  placeholder="Contoh: Gladian Pemimpin Regu"
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8]"
-                  required
-                />
-              </div>
-
-              <div>
-                <label htmlFor="adm-keg-date" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
-                  Tanggal
-                </label>
-                <input
-                  id="adm-keg-date"
-                  type="text"
-                  value={kegDate}
-                  onChange={(e) => setKegDate(e.target.value)}
-                  placeholder="Sabtu, 19 Des 2026"
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8]"
-                  required
-                />
-              </div>
-
-              <div>
-                <label htmlFor="adm-keg-time" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
-                  Waktu
-                </label>
-                <input
-                  id="adm-keg-time"
-                  type="text"
-                  value={kegTime}
-                  onChange={(e) => setKegTime(e.target.value)}
-                  placeholder="14.30 – 17.00 WIB"
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8]"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="adm-keg-loc" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
-                  Lokasi
-                </label>
-                <input
-                  id="adm-keg-loc"
-                  type="text"
-                  value={kegLocation}
-                  onChange={(e) => setKegLocation(e.target.value)}
-                  placeholder="Lapangan Sekolah"
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8]"
-                  required
-                />
-              </div>
-
-              <div>
-                <label htmlFor="adm-keg-status" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
-                  Status
-                </label>
-                <select
-                  id="adm-keg-status"
-                  value={kegStatus}
-                  onChange={(e) => setKegStatus(e.target.value as KegiatanStatus)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8]"
-                >
-                  {KEGIATAN_STATUSES.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="flex justify-end">
-              <button
-                type="submit"
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-hijau text-krem text-xs sm:text-sm font-semibold hover:bg-hijau/90"
-              >
-                {editingKegiatanId ? 'Simpan Perubahan Kegiatan' : 'Tambah Kegiatan'}
-              </button>
-            </div>
-          </form>
-
-          <div className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] divide-y divide-khaki/25 dark:divide-[#3E2D26]">
-            {institution.kegiatan.map((item) => (
-              <div key={item.id} className="p-4 flex items-start justify-between gap-3">
-                <div className="min-w-0 space-y-0.5">
-                  <p className="text-xs font-semibold text-merah">
-                    {item.status} · {item.date}
-                  </p>
-                  <p className="font-display font-bold text-sm text-cokelat dark:text-[#F5EFE8]">{item.title}</p>
-                  <p className="text-xs text-cokelat/75 dark:text-[#B8A39B]">
-                    {item.time} · {item.location}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => handleStartEditKegiatan(item)}
-                    aria-label={`Edit ${item.title}`}
-                    className="min-h-[40px] min-w-[40px] rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] text-cokelat dark:text-[#F5EFE8] hover:bg-khaki/20 flex items-center justify-center"
-                  >
-                    <Pencil className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteKegiatan(item.id)}
-                    aria-label={`Hapus ${item.title}`}
-                    className="min-h-[40px] min-w-[40px] rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] text-merah hover:bg-merah/10 flex items-center justify-center"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Tab 4: Edit & Tambah Tugas Lab */}
-      {sectionTab === 'lab' && (
-        <div className="space-y-4">
-          <form
-            onSubmit={handleSaveLabTask}
-            className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-4 sm:p-5 space-y-3.5"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-base font-bold text-cokelat flex items-center gap-2">
-                <PlusCircle className="w-4 h-4 text-hijau" aria-hidden="true" />
-                <span>{editingLabId ? 'Edit Tugas Lab Lembaga' : 'Tambah Tugas Lab Lembaga'}</span>
-              </h2>
-              {editingLabId && (
-                <button
-                  type="button"
-                  onClick={resetLabForm}
-                  className="text-xs font-semibold text-merah underline"
-                >
-                  Batal Edit
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="sm:col-span-2">
-                <label htmlFor="adm-lab-title" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
-                  Judul Tugas Lab
-                </label>
-                <input
-                  id="adm-lab-title"
-                  type="text"
-                  value={labTitle}
-                  onChange={(e) => setLabTitle(e.target.value)}
-                  placeholder="Contoh: Sandi AN Pesan Pos 2"
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8]"
-                  required
-                />
-              </div>
-
-              <div>
-                <label htmlFor="adm-lab-tool" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
-                  Alat Praktik Terkait
-                </label>
-                <select
-                  id="adm-lab-tool"
-                  value={labTool}
-                  onChange={(e) => setLabTool(e.target.value as LabToolKey)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8]"
-                >
-                  {TOOLBOX_TOOLS.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label htmlFor="adm-lab-pts" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
-                  Poin Tugas
-                </label>
-                <input
-                  id="adm-lab-pts"
-                  type="number"
-                  min={5}
-                  max={100}
-                  value={labPoints}
-                  onChange={(e) => setLabPoints(Number(e.target.value))}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm font-mono text-cokelat dark:text-[#F5EFE8]"
-                />
-              </div>
-
-              <div className="sm:col-span-2">
-                <label htmlFor="adm-lab-inst" className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1">
-                  Instruksi Tugas
-                </label>
-                <textarea
-                  id="adm-lab-inst"
-                  rows={2}
-                  value={labInstruction}
-                  onChange={(e) => setLabInstruction(e.target.value)}
-                  placeholder="Tuliskan instruksi jelas yang harus dikerjakan anggota..."
-                  className="w-full px-3 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8]"
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="flex justify-end">
-              <button
-                type="submit"
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-hijau text-krem text-xs sm:text-sm font-semibold hover:bg-hijau/90"
-              >
-                {editingLabId ? 'Simpan Perubahan Tugas' : 'Tambah Tugas Lab'}
-              </button>
-            </div>
-          </form>
-
-          <div className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] divide-y divide-khaki/25 dark:divide-[#3E2D26]">
-            {institution.labTasks.map((task) => (
-              <div key={task.id} className="p-4 flex items-start justify-between gap-3">
-                <div className="min-w-0 space-y-0.5">
-                  <p className="text-xs font-semibold text-hijau uppercase">
-                    Alat: {task.tool} · {task.points} Poin
-                  </p>
-                  <p className="font-display font-bold text-sm text-cokelat dark:text-[#F5EFE8]">{task.title}</p>
-                  <p className="text-xs text-cokelat/75 dark:text-[#B8A39B]">{task.instruction}</p>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => handleStartEditLab(task)}
-                    aria-label={`Edit ${task.title}`}
-                    className="min-h-[40px] min-w-[40px] rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] text-cokelat dark:text-[#F5EFE8] hover:bg-khaki/20 flex items-center justify-center"
-                  >
-                    <Pencil className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteLab(task.id)}
-                    aria-label={`Hapus ${task.title}`}
-                    className="min-h-[40px] min-w-[40px] rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] text-merah hover:bg-merah/10 flex items-center justify-center"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
       )}
     </div>
   );

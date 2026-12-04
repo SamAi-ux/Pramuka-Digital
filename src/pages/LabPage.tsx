@@ -1,5 +1,6 @@
 import {
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
   Check,
   Compass,
@@ -13,21 +14,23 @@ import {
   Volume2,
 } from 'lucide-react';
 import { ComponentType, useEffect, useMemo, useState } from 'react';
+import { RichContentViewer } from '../components/RichContentViewer';
 import {
   MORSE_DICT,
   P3K_SCENARIOS,
   SEMAPHORE_POSITIONS,
   TOOLBOX_TOOLS,
 } from '../data/initialData';
-import { LabTaskItem, LabToolKey } from '../types/scout';
+import { LabTaskItem, LabToolKey, LabViewState } from '../types/scout';
+import { buildLabTaskDefaultHtml } from '../utils/richContent';
 
 interface LabPageProps {
-  activeTool: LabToolKey;
+  labView: LabViewState;
   labTasks: LabTaskItem[];
   isInstitutionMode: boolean;
   institutionName: string;
   soundEnabled?: boolean;
-  onSelectTool: (tool: LabToolKey) => void;
+  onChangeLabView: (next: LabViewState) => void;
   onToggleLabTask: (id: string) => void;
 }
 
@@ -91,14 +94,15 @@ function getArmEndpoint(degFromTop: number, length: number): { x: number; y: num
 }
 
 export function LabPage({
-  activeTool,
+  labView,
   labTasks,
   isInstitutionMode,
   institutionName,
   soundEnabled = true,
-  onSelectTool,
+  onChangeLabView,
   onToggleLabTask,
 }: LabPageProps) {
+  const activeTool: LabToolKey = labView.mode === 'tool' ? labView.tool : 'kompas';
   const [bearing, setBearing] = useState(45);
   const backAzimuth = (bearing + 180) % 360;
 
@@ -235,48 +239,208 @@ export function LabPage({
   const rightArmEnd = getArmEndpoint(rightHandDeg, 44);
   const leftArmEnd = getArmEndpoint(leftHandDeg, 44);
 
-  return (
-    <div className="space-y-4">
-      {/* Header & 5-Tool Switcher */}
-      <section className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-4 sm:p-5 space-y-4">
-        <div className="space-y-1">
+  const selectedTask =
+    labView.mode === 'task'
+      ? labTasks.find((t) => t.id === labView.taskId) || null
+      : null;
+
+  // Tampilan Grid Ikon Minimalis Lab
+  if (labView.mode === 'grid' || (labView.mode === 'task' && !selectedTask)) {
+    return (
+      <div className="space-y-4">
+        <section className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-4 sm:p-5 space-y-1">
           <p className="text-xs font-medium text-hijau dark:text-[#81C784]">
-            {isInstitutionMode ? `Scout Lab · ${institutionName}` : 'Scout Lab · 5 Alat Praktik'}
+            {isInstitutionMode ? `Scout Lab · ${institutionName}` : 'Scout Lab · Alat & Tugas Praktik'}
           </p>
-          <h1 className="font-display text-2xl font-bold text-cokelat dark:text-[#F5EFE8]">Toolbox Kepramukaan</h1>
+          <h1 className="font-display text-2xl font-bold text-cokelat dark:text-[#F5EFE8]">
+            Toolbox & Tugas Kepramukaan
+          </h1>
           <p className="text-sm text-cokelat/80 dark:text-[#D7C4B8]">
-            Pilih alat di bawah untuk latihan navigasi, sandi, P3K lapangan, semaphore, atau morse.
+            Ketuk ikon alat praktik atau tugas pembina untuk membuka halaman lengkap.
           </p>
+        </section>
+
+        {/* Grid Ikon 5 Alat Praktik Lab */}
+        <section className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-4 sm:p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-sm sm:text-base font-bold text-cokelat dark:text-[#F5EFE8]">
+              Alat Praktik Interaktif
+            </h2>
+            <span className="text-xs text-cokelat/65 dark:text-[#B8A39B]">5 Alat</span>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            {TOOLBOX_TOOLS.map((tool) => {
+              const Icon = TOOL_ICONS[tool.id];
+              return (
+                <button
+                  key={tool.id}
+                  type="button"
+                  onClick={() => onChangeLabView({ mode: 'tool', tool: tool.id })}
+                  className="group min-h-[126px] p-4 rounded-2xl bg-krem dark:bg-[#1B1310] border border-khaki/30 dark:border-[#3E2D26] hover:border-cokelat dark:hover:border-[#E8C597] hover:bg-[#F3ECE2] dark:hover:bg-[#2B201C] transition-colors flex flex-col items-center justify-center text-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cokelat"
+                >
+                  <span className="w-11 h-11 rounded-xl bg-cokelat/10 dark:bg-[#E8C597]/12 text-cokelat dark:text-[#E8C597] group-hover:bg-cokelat group-hover:text-krem dark:group-hover:bg-[#E8C597] dark:group-hover:text-[#241712] flex items-center justify-center transition-colors shrink-0">
+                    <Icon className="w-5 h-5" aria-hidden="true" />
+                  </span>
+                  <div className="space-y-0.5 min-w-0">
+                    <p className="font-display font-bold text-xs sm:text-sm text-cokelat dark:text-[#F5EFE8]">
+                      {tool.label}
+                    </p>
+                    <p className="text-[11px] text-cokelat/65 dark:text-[#B8A39B]">
+                      {tool.shortDesc}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Grid Ikon Minimalis Tugas Praktik Lab */}
+        <section className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-4 sm:p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-sm sm:text-base font-bold text-cokelat dark:text-[#F5EFE8]">
+              {isInstitutionMode ? `Tugas Lab ${institutionName}` : 'Tugas Praktik Lab'}
+            </h2>
+            <span className="font-mono text-xs font-semibold text-hijau dark:text-[#81C784] tabular-nums">
+              {labTasks.filter((t) => t.completed).length}/{labTasks.length} Selesai
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+            {labTasks.map((task) => {
+              const Icon = TOOL_ICONS[task.tool] || Compass;
+              return (
+                <button
+                  key={task.id}
+                  type="button"
+                  onClick={() => onChangeLabView({ mode: 'task', taskId: task.id })}
+                  className="group relative min-h-[140px] p-4 rounded-2xl bg-krem dark:bg-[#1B1310] border border-khaki/30 dark:border-[#3E2D26] hover:border-cokelat dark:hover:border-[#E8C597] hover:bg-[#F3ECE2] dark:hover:bg-[#2B201C] transition-colors flex flex-col items-center justify-center text-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cokelat"
+                >
+                  {task.completed && (
+                    <span
+                      title="Tugas Selesai"
+                      className="absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-hijau text-krem flex items-center justify-center"
+                    >
+                      <Check className="w-3 h-3 stroke-[2.5]" aria-hidden="true" />
+                    </span>
+                  )}
+
+                  <span className="w-11 h-11 rounded-xl bg-hijau/12 dark:bg-[#81C784]/15 text-hijau dark:text-[#81C784] group-hover:bg-hijau group-hover:text-krem flex items-center justify-center transition-colors shrink-0">
+                    <Icon className="w-5 h-5" aria-hidden="true" />
+                  </span>
+
+                  <div className="space-y-1 min-w-0 w-full">
+                    <p className="font-display font-bold text-xs sm:text-sm text-cokelat dark:text-[#F5EFE8] line-clamp-2 leading-snug">
+                      {task.title}
+                    </p>
+                    <p className="text-[11px] font-mono font-semibold text-hijau dark:text-[#81C784]">
+                      +{task.points} Poin · {task.tool.toUpperCase()}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  // Halaman Detail Tugas Praktik Lab
+  if (labView.mode === 'task' && selectedTask) {
+    const TaskIcon = TOOL_ICONS[selectedTask.tool] || Compass;
+    const toolMeta = TOOLBOX_TOOLS.find((t) => t.id === selectedTask.tool);
+    const fullHtml = buildLabTaskDefaultHtml(selectedTask);
+
+    return (
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => onChangeLabView({ mode: 'grid' })}
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-white dark:bg-[#241B18] border border-khaki/35 dark:border-[#3E2D26] hover:border-cokelat text-cokelat dark:text-[#F5EFE8] text-xs sm:text-sm font-semibold flex items-center gap-2 transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Kembali ke Daftar Lab</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onToggleLabTask(selectedTask.id)}
+            aria-pressed={selectedTask.completed}
+            className={`min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+              selectedTask.completed
+                ? 'bg-hijau text-krem hover:bg-hijau/90'
+                : 'bg-cokelat text-krem dark:bg-[#E8C597] dark:text-[#241712] hover:opacity-95'
+            }`}
+          >
+            <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{selectedTask.completed ? 'Tugas Selesai' : 'Tandai Selesai'}</span>
+          </button>
         </div>
 
-        <div
-          role="tablist"
-          aria-label="Pilih alat Scout Lab"
-          className="grid grid-cols-3 sm:grid-cols-5 gap-2"
+        <article className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-5 sm:p-6 space-y-5">
+          <header className="space-y-3 pb-4 border-b border-khaki/25 dark:border-[#3E2D26]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-hijau dark:text-[#81C784] uppercase">
+                <TaskIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>
+                  {selectedTask.category || `Alat ${toolMeta?.label || selectedTask.tool}`}
+                </span>
+              </span>
+              <span className="font-mono font-semibold text-cokelat dark:text-[#E8C597]">
+                +{selectedTask.points} Poin
+              </span>
+            </div>
+
+            <h1 className="font-display text-xl sm:text-2xl font-bold text-cokelat dark:text-[#F5EFE8] leading-snug">
+              {selectedTask.title}
+            </h1>
+          </header>
+
+          <RichContentViewer html={fullHtml} />
+
+          <div className="pt-4 border-t border-khaki/25 dark:border-[#3E2D26] flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs text-cokelat/75 dark:text-[#B8A39B]">
+              Gunakan alat {toolMeta?.label || selectedTask.tool} untuk mempraktikkan tugas ini.
+            </span>
+
+            <button
+              type="button"
+              onClick={() => onChangeLabView({ mode: 'tool', tool: selectedTask.tool })}
+              className="min-h-[42px] px-4 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] hover:border-cokelat text-xs font-semibold text-cokelat dark:text-[#F5EFE8] flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <span>Buka Alat {toolMeta?.label || selectedTask.tool}</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </article>
+      </div>
+    );
+  }
+
+  // Halaman Khusus Simulator Alat Lab
+  const activeToolMeta = TOOLBOX_TOOLS.find((t) => t.id === activeTool) ?? TOOLBOX_TOOLS[0];
+  const ActiveToolIcon = TOOL_ICONS[activeTool];
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => onChangeLabView({ mode: 'grid' })}
+          className="min-h-[44px] px-4 py-2 rounded-xl bg-white dark:bg-[#241B18] border border-khaki/35 dark:border-[#3E2D26] hover:border-cokelat text-cokelat dark:text-[#F5EFE8] text-xs sm:text-sm font-semibold flex items-center gap-2 transition-colors"
         >
-          {TOOLBOX_TOOLS.map((tool) => {
-            const Icon = TOOL_ICONS[tool.id];
-            const isActive = activeTool === tool.id;
-            return (
-              <button
-                key={tool.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => onSelectTool(tool.id)}
-                className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
-                  isActive
-                    ? 'bg-cokelat border-cokelat text-krem dark:bg-[#E8C597] dark:border-[#E8C597] dark:text-[#241712]'
-                    : 'bg-krem dark:bg-[#1B1310] border-khaki/35 dark:border-[#3E2D26] text-cokelat dark:text-[#F5EFE8] hover:bg-khaki/20'
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>{tool.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
+          <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>Kembali ke Daftar Lab</span>
+        </button>
+
+        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cokelat text-krem dark:bg-[#E8C597] dark:text-[#241712] text-xs font-semibold">
+          <ActiveToolIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>{activeToolMeta.label} · {activeToolMeta.shortDesc}</span>
+        </span>
+      </div>
 
       {/* Tool 1: Kompas */}
       {activeTool === 'kompas' && (
@@ -816,62 +980,6 @@ export function LabPage({
         </div>
       )}
 
-      {/* Daftar Tugas Praktik Lab (dapat diedit & ditambah dari Dashboard Admin) */}
-      <section className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-4 sm:p-5 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h2 className="font-display text-base font-bold text-cokelat dark:text-[#F5EFE8]">
-              {isInstitutionMode ? `Tugas Lab ${institutionName}` : 'Daftar Tugas Lab'}
-            </h2>
-            <p className="text-xs text-cokelat/75 dark:text-[#B8A39B]">
-              Tugas praktik lapangan yang dikelola Pembina
-            </p>
-          </div>
-          <span className="font-mono text-xs font-semibold text-hijau dark:text-[#81C784] tabular-nums">
-            {labTasks.filter((t) => t.completed).length}/{labTasks.length} Selesai
-          </span>
-        </div>
-
-        <div className="divide-y divide-khaki/25 dark:divide-[#3E2D26]">
-          {labTasks.map((task) => (
-            <div
-              key={task.id}
-              className="py-3 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-            >
-              <div className="min-w-0 space-y-1">
-                <p className="text-xs font-semibold text-hijau dark:text-[#81C784] uppercase">
-                  Alat: {task.tool} · {task.points} Poin
-                </p>
-                <p className="font-display font-semibold text-sm text-cokelat dark:text-[#F5EFE8]">{task.title}</p>
-                <p className="text-xs text-cokelat/75 dark:text-[#D7C4B8] leading-relaxed">{task.instruction}</p>
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => onSelectTool(task.tool)}
-                  className="min-h-[40px] px-3 py-1.5 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] text-xs font-semibold text-cokelat dark:text-[#F5EFE8] hover:bg-khaki/20 flex items-center gap-1 whitespace-nowrap"
-                >
-                  <span>Buka Alat</span>
-                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onToggleLabTask(task.id)}
-                  className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors ${
-                    task.completed
-                      ? 'bg-hijau text-krem'
-                      : 'bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] text-cokelat dark:text-[#F5EFE8] hover:bg-khaki/20'
-                  }`}
-                >
-                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{task.completed ? 'Selesai' : 'Tandai'}</span>
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
     </div>
   );
 }
