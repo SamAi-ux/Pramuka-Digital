@@ -90,6 +90,7 @@ export default function App() {
   const [activeLabTool, setActiveLabTool] = useState<LabToolKey>('kompas');
   const [isAdminViewOpen, setIsAdminViewOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isBannerVisible, setIsBannerVisible] = useState(false);
   const [storageNotice, setStorageNotice] = useState('');
 
   const [authSession, setAuthSession] = useState<AuthSession>(() => ({
@@ -517,7 +518,11 @@ export default function App() {
         onLogout={handleLogout}
       />
 
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-24">
+      <main
+        className={`flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5 transition-[padding] ${
+          isBannerVisible ? 'pb-40' : 'pb-24'
+        }`}
+      >
         {activeTab === 'beranda' && (
           <BerandaPage
             user={user}
@@ -590,10 +595,13 @@ export default function App() {
             />
           ))}
 
-        {!(activeTab === 'profil' && isAdminViewOpen) && (
-          <AdsterraBanner enabled />
-        )}
       </main>
+
+      <AdsterraBanner
+        enabled
+        hidden={activeTab === 'profil' && isAdminViewOpen}
+        onVisibilityChange={setIsBannerVisible}
+      />
 
       <BottomNav activeTab={activeTab} onSelectTab={handleSelectTab} />
     </div>
