@@ -244,7 +244,7 @@ export function SidebarMenu({
                 </span>
               </button>
 
-              {/* 4. Masukkan Kode Khusus Pembina */}
+              {/* 4. Masukkan Kode Akses Pramuka Khusus */}
               <button
                 type="button"
                 onClick={() => {
@@ -256,7 +256,7 @@ export function SidebarMenu({
                 <span className="flex items-center gap-3 min-w-0">
                   <KeyRound className="w-4 h-4 text-[#4E342E] dark:text-[#D7C4B8] shrink-0" />
                   <span className="text-sm font-medium truncate">
-                    Masukkan Kode Khusus Pembina
+                    Masukkan Kode Akses Pramuka Khusus
                   </span>
                 </span>
                 <ChevronRight className="w-4 h-4 text-[#A1887F] shrink-0" />
@@ -401,12 +401,12 @@ export function SidebarMenu({
             </div>
           )}
 
-          {/* Panel Kode Khusus Pembina */}
+          {/* Panel Kode Akses Pramuka Khusus */}
           {panel === 'code' && (
             <div className="space-y-3.5">
-              <h2 className="font-display text-base font-bold">Kode Khusus Pembina</h2>
+              <h2 className="font-display text-base font-bold">Kode Akses Pramuka Khusus</h2>
               <p className="text-xs text-[#4E342E]/80 dark:text-[#D7C4B8] leading-relaxed">
-                Masukkan kode khusus dari Pembina untuk menampilkan pengumuman resmi serta materi, kegiatan, dan tugas khusus Gugus Depan.
+                Masukkan kode akses Pramuka Khusus dari Pembina untuk menampilkan pengumuman resmi serta materi, kegiatan, dan tugas khusus Gugus Depan.
               </p>
 
               {isInstitutionMode ? (
@@ -441,7 +441,7 @@ export function SidebarMenu({
                       htmlFor="sidebar-pembina-code"
                       className="block text-xs font-medium mb-1.5"
                     >
-                      Kode Khusus Pembina
+                      Kode Akses Pramuka Khusus
                     </label>
                     <input
                       id="sidebar-pembina-code"
@@ -449,7 +449,7 @@ export function SidebarMenu({
                       maxLength={12}
                       value={codeInput}
                       onChange={(e) => setCodeInput(e.target.value)}
-                      placeholder="Masukkan kode dari Pembina"
+                      placeholder="Masukkan kode akses dari Pembina"
                       className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[#FAF8F5] dark:bg-[#1A1310] border border-[#A1887F]/40 dark:border-[#4A372F] text-sm font-mono focus:outline-none focus:border-[#4E342E]"
                       required
                     />
@@ -493,7 +493,7 @@ export function SidebarMenu({
                 },
                 {
                   title: 'Tampilan Umum vs Tampilan Khusus',
-                  desc: 'Masukkan Kode Khusus Pembina di menu sidebar atau Profil untuk membuka pengumuman khusus Pembina beserta materi dan tugas lembaga. Kartu pengumuman otomatis hilang saat batas waktunya berakhir.',
+                  desc: 'Masukkan Kode Akses Pramuka Khusus di menu sidebar atau Profil untuk membuka pengumuman khusus Pembina beserta materi dan tugas lembaga. Kartu pengumuman otomatis hilang saat batas waktunya berakhir.',
                 },
                 {
                   title: 'Lab Kepramukaan (5 Alat)',
