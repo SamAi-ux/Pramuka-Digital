@@ -27,6 +27,12 @@ const ALLOWED_TAGS = new Set([
   'video',
   'figure',
   'figcaption',
+  'table',
+  'thead',
+  'tbody',
+  'tr',
+  'th',
+  'td',
 ]);
 
 const STRIP_ENTIRELY_TAGS = new Set([

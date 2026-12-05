@@ -7,6 +7,7 @@ import {
   KegiatanItem,
   LabTaskItem,
   LabToolKey,
+  MateriFolder,
   MateriItem,
   P3kScenario,
   SkuItem,
@@ -133,6 +134,21 @@ export const TOOLBOX_TOOLS: Array<{
   { id: 'morse', label: 'Morse', shortDesc: 'Titik & garis' },
 ];
 
+export const INITIAL_MATERI_FOLDERS: MateriFolder[] = [
+  {
+    id: 'folder-dasar',
+    name: 'Dasar Kepramukaan',
+    description: 'Tri Satya, Dasa Darma, dan seragam pasukan',
+    createdAt: '2026-11-15T08:00:00.000Z',
+  },
+  {
+    id: 'folder-teknis',
+    name: 'Keterampilan, Sandi & P3K',
+    description: 'Simpul, sandi Morse, pertolongan pertama, dan navigasi',
+    createdAt: '2026-11-18T08:00:00.000Z',
+  },
+];
+
 export const INITIAL_MATERI: MateriItem[] = [
   {
     id: 'mat-1',
@@ -146,6 +162,10 @@ export const INITIAL_MATERI: MateriItem[] = [
       'Dasa Darma memuat sepuluh pedoman moral dari takwa hingga suci dalam pikiran, perkataan, dan perbuatan.',
       'Gerakan Pramuka Indonesia diresmikan pada 14 Agustus 1961 melalui Keppres No. 238 Tahun 1961.',
     ],
+    sourceType: 'manual',
+    folderId: 'folder-dasar',
+    isPublished: true,
+    createdAt: '2026-11-20T08:00:00.000Z',
     completed: true,
   },
   {
@@ -160,6 +180,10 @@ export const INITIAL_MATERI: MateriItem[] = [
       'Satu regu Penggalang beranggotakan 6 hingga 8 orang dipimpin oleh Pemimpin Regu (Pinru).',
       'Setangan leher merah putih melambangkan keberanian dan kesucian jiwa muda.',
     ],
+    sourceType: 'manual',
+    folderId: 'folder-dasar',
+    isPublished: true,
+    createdAt: '2026-11-22T08:00:00.000Z',
     completed: false,
   },
   {
@@ -174,6 +198,10 @@ export const INITIAL_MATERI: MateriItem[] = [
       'Simpul pangkal mengawali dan mengakhiri ikatan palang maupun silang pada tongkat.',
       'Ikatan palang mengikat dua tongkat yang bersilangan tegak lurus 90 derajat.',
     ],
+    sourceType: 'manual',
+    folderId: 'folder-teknis',
+    isPublished: true,
+    createdAt: '2026-11-24T08:00:00.000Z',
     completed: false,
   },
   {
@@ -188,6 +216,10 @@ export const INITIAL_MATERI: MateriItem[] = [
       'Spasi antar huruf memakai jeda 3 ketukan, antar kata memakai tanda pemisah (/).',
       'Gunakan Scout Lab di aplikasi ini untuk berlatih Sandi Morse dan Sandi Geser.',
     ],
+    sourceType: 'manual',
+    folderId: 'folder-teknis',
+    isPublished: true,
+    createdAt: '2026-11-26T08:00:00.000Z',
     completed: false,
   },
   {
@@ -202,6 +234,10 @@ export const INITIAL_MATERI: MateriItem[] = [
       'Terapkan prinsip RICE (Rest, Ice, Compression, Elevation) pada cedera keseleo ringan.',
       'Pilih lokasi bivak yang datar, jauh dari alur air hujan, dan bebas ranting rapuh di atasnya.',
     ],
+    sourceType: 'manual',
+    folderId: 'folder-teknis',
+    isPublished: true,
+    createdAt: '2026-11-28T08:00:00.000Z',
     completed: false,
   },
   {
@@ -216,6 +252,10 @@ export const INITIAL_MATERI: MateriItem[] = [
       'Back azimuth dihitung dengan menambah atau mengurangi 180 derajat dari sudut bidik.',
       'Jauhkan kompas dari benda besi atau magnet ponsel saat membidik titik acuan.',
     ],
+    sourceType: 'manual',
+    folderId: 'folder-teknis',
+    isPublished: true,
+    createdAt: '2026-11-30T08:00:00.000Z',
     completed: false,
   },
 ];
@@ -399,6 +439,10 @@ export const INITIAL_INSTITUTION_CONFIG: InstitutionConfig = {
         'Setiap regu wajib membawa buku SKU, peluit, dan tali pramuka minimal 5 meter.',
         'Pemimpin Regu melaporkan kesiapan anggota kepada Pembina Damping sebelum latihan.',
       ],
+      sourceType: 'manual',
+      folderId: 'folder-dasar',
+      isPublished: true,
+      createdAt: '2026-12-01T08:00:00.000Z',
       completed: false,
     },
     {
@@ -413,6 +457,10 @@ export const INITIAL_INSTITUTION_CONFIG: InstitutionConfig = {
         'Gunakan ikatan kaki tiga di puncak sambungan dan simpul pangkal sebagai pengunci.',
         'Uji kekokohan tiang sebelum mengibarkan bendera regu.',
       ],
+      sourceType: 'manual',
+      folderId: 'folder-teknis',
+      isPublished: true,
+      createdAt: '2026-12-02T08:00:00.000Z',
       completed: false,
     },
   ],

@@ -146,13 +146,19 @@ export function SidebarMenu({
       {/* Drawer Panel */}
       <aside className="relative z-10 w-[86vw] max-w-sm h-full bg-[#FAF8F5] dark:bg-[#1E1613] text-[#4E342E] dark:text-[#F5EFE8] border-r border-[#A1887F]/35 dark:border-[#3E2D26] flex flex-col">
         {/* Header Sidebar */}
-        <div className="bg-[#4E342E] dark:bg-[#271B17] text-[#FAF8F5] px-4 py-4 flex items-center justify-between gap-3 border-b border-[#3A241E]">
+        <div
+          className={`px-4 py-4 flex items-center justify-between gap-3 border-b ${
+            isInstitutionMode
+              ? 'bg-gradient-to-r from-[#C62828] via-[#E65100] to-[#F59E0B] text-white border-[#9E1C1C]'
+              : 'bg-[#4E342E] dark:bg-[#271B17] text-[#FAF8F5] border-[#3A241E]'
+          }`}
+        >
           <div className="min-w-0">
-            <p className="text-[11px] font-medium text-[#FAF8F5]/75">
+            <p className="text-[11px] font-medium text-white/80">
               {user.tingkatan} · {user.usernameKakak}
             </p>
             <p className="font-display font-bold text-base truncate">{user.name}</p>
-            <p className="text-xs text-[#FAF8F5]/80 truncate">
+            <p className="text-xs text-white/85 truncate">
               {isInstitutionMode ? institution.namaPramukaKhusus : 'Tampilan Umum (Default)'}
             </p>
           </div>

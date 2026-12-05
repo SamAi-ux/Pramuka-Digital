@@ -4,6 +4,7 @@ import { TabKey } from '../types/scout';
 
 interface BottomNavProps {
   activeTab: TabKey;
+  isInstitutionMode?: boolean;
   onSelectTab: (tab: TabKey) => void;
 }
 
@@ -21,11 +22,19 @@ const NAV_ITEMS: NavItemConfig[] = [
   { id: 'profil', label: 'Profil', icon: User },
 ];
 
-export function BottomNav({ activeTab, onSelectTab }: BottomNavProps) {
+export function BottomNav({
+  activeTab,
+  isInstitutionMode = false,
+  onSelectTab,
+}: BottomNavProps) {
   return (
     <nav
       aria-label="Navigasi utama"
-      className="fixed bottom-0 left-0 right-0 z-40 h-16 bg-white/95 dark:bg-[#221814]/95 backdrop-blur-md border-t border-[#A1887F]/30 dark:border-[#3E2D26]"
+      className={`fixed bottom-0 left-0 right-0 z-40 h-16 backdrop-blur-md border-t transition-colors ${
+        isInstitutionMode
+          ? 'bg-[#FFFDF9]/95 dark:bg-[#221512]/95 border-[#F59E0B]/35 dark:border-[#5E3B2E]'
+          : 'bg-white/95 dark:bg-[#221814]/95 border-[#A1887F]/30 dark:border-[#3E2D26]'
+      }`}
     >
       <div className="max-w-3xl mx-auto h-full grid grid-cols-5 items-center px-1 sm:px-4">
         {NAV_ITEMS.map((item) => {
@@ -40,7 +49,9 @@ export function BottomNav({ activeTab, onSelectTab }: BottomNavProps) {
               aria-current={isActive ? 'page' : undefined}
               className={`min-h-[44px] h-full flex flex-col items-center justify-center gap-1 px-1 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#4E342E] ${
                 isActive
-                  ? 'text-[#4E342E] dark:text-[#F5EFE8] font-semibold'
+                  ? isInstitutionMode
+                    ? 'text-[#C62828] dark:text-[#FBBF24] font-semibold'
+                    : 'text-[#4E342E] dark:text-[#F5EFE8] font-semibold'
                   : 'text-[#4E342E]/60 dark:text-[#B8A39B] hover:text-[#4E342E] dark:hover:text-[#FAF8F5] font-medium'
               }`}
             >
@@ -57,7 +68,9 @@ export function BottomNav({ activeTab, onSelectTab }: BottomNavProps) {
                 aria-hidden="true"
                 className={`h-0.5 w-6 rounded-full transition-opacity duration-150 ${
                   isActive
-                    ? 'bg-[#4E342E] dark:bg-[#D7B38C] opacity-100'
+                    ? isInstitutionMode
+                      ? 'bg-[#C62828] dark:bg-[#FBBF24] opacity-100'
+                      : 'bg-[#4E342E] dark:bg-[#D7B38C] opacity-100'
                     : 'opacity-0'
                 }`}
               />

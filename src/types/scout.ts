@@ -70,6 +70,26 @@ export type LabViewState =
   | { mode: 'tool'; tool: LabToolKey }
   | { mode: 'task'; taskId: string };
 
+export type MateriSourceType = 'manual' | 'word' | 'excel' | 'pdf';
+
+export interface MateriFileMeta {
+  fileName: string;
+  fileSize: number;
+  mimeType: string;
+  fileExt: 'doc' | 'docx' | 'xls' | 'xlsx' | 'pdf';
+  storageKey: string;
+  sheetNames?: string[];
+  pageCount?: number;
+  previewText?: string;
+}
+
+export interface MateriFolder {
+  id: string;
+  name: string;
+  description?: string;
+  createdAt: string;
+}
+
 export interface MateriItem {
   id: string;
   title: string;
@@ -78,8 +98,37 @@ export interface MateriItem {
   summary: string;
   points: string[];
   contentHtml?: string;
+  sourceType?: MateriSourceType;
+  folderId?: string | null;
+  isPublished?: boolean;
+  fileMeta?: MateriFileMeta;
+  createdAt?: string;
   updatedAt?: string;
   completed: boolean;
+}
+
+export type ChatMessageKind = 'text' | 'image' | 'audio' | 'file';
+export type ChatSender = 'user' | 'bot' | 'pembina';
+export type ChatDeliveryStatus = 'sent' | 'read';
+
+export interface ChatMessage {
+  id: string;
+  sender: ChatSender;
+  senderLabel: string;
+  kind: ChatMessageKind;
+  text?: string;
+  attachmentName?: string;
+  attachmentSize?: number;
+  attachmentMime?: string;
+  attachmentStorageKey?: string;
+  attachmentInlineUrl?: string;
+  audioDurationSec?: number;
+  status: ChatDeliveryStatus;
+  forwardedToPembina?: boolean;
+  starred: boolean;
+  downloaded: boolean;
+  createdAt: string;
+  expiresAt: string;
 }
 
 export interface SkuItem {

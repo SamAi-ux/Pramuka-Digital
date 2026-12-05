@@ -6,20 +6,28 @@ import {
   Check,
   Compass,
   FilePlus2,
+  Folder,
+  FolderOpen,
+  FolderPlus,
   Pencil,
   Search,
+  Send,
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
 import { FormEvent, useMemo, useState } from 'react';
+import { getDocumentTypeVisual } from '../components/DocumentPreviewViewer';
 import {
   ContentModuleType,
   EditorTarget,
   InstitutionConfig,
   KegiatanItem,
   LabTaskItem,
+  MateriFolder,
   MateriItem,
+  MateriSourceType,
 } from '../types/scout';
+import { formatFileSize } from '../utils/fileStorage';
 import { stripHtmlToText } from '../utils/richContent';
 
 export type AdminSectionTab = 'materi' | 'kegiatan' | 'lab' | 'lembaga';
@@ -29,10 +37,14 @@ interface AdminDashboardPageProps {
   materiList: MateriItem[];
   kegiatanList: KegiatanItem[];
   labTasks: LabTaskItem[];
+  folders: MateriFolder[];
   activeSection: AdminSectionTab;
   externalNotice?: string;
   onChangeSection: (section: AdminSectionTab) => void;
   onUpdateInstitution: (updated: InstitutionConfig) => void;
+  onCreateFolder: (name: string, description?: string) => void;
+  onDeleteFolder: (folderId: string) => void;
+  onPublishMateri: (id: string) => void;
   onOpenEditor: (target: EditorTarget) => void;
   onDeleteContent: (moduleType: ContentModuleType, id: string) => void;
   onBackToProfile: () => void;
@@ -57,15 +69,40 @@ function getSourceBadge(id: string): { label: string; tone: string } {
   };
 }
 
+function renderMateriTypeBadge(item: MateriItem) {
+  const source: MateriSourceType = item.sourceType || 'manual';
+  if (source === 'manual') {
+    return {
+      icon: Pencil,
+      label: 'Ditulis langsung oleh Pembina',
+      color: 'text-cokelat dark:text-[#E8C597]',
+      bg: 'bg-cokelat/10 dark:bg-[#E8C597]/15',
+    };
+  }
+  const vis = getDocumentTypeVisual(source);
+  return {
+    icon: vis.icon,
+    label: `${vis.label}${
+      item.fileMeta ? ` · ${formatFileSize(item.fileMeta.fileSize)}` : ''
+    }`,
+    color: vis.iconColor,
+    bg: vis.bgTone,
+  };
+}
+
 export function AdminDashboardPage({
   institution,
   materiList,
   kegiatanList,
   labTasks,
+  folders,
   activeSection,
   externalNotice,
   onChangeSection,
   onUpdateInstitution,
+  onCreateFolder,
+  onDeleteFolder,
+  onPublishMateri,
   onOpenEditor,
   onDeleteContent,
   onBackToProfile,
@@ -73,6 +110,12 @@ export function AdminDashboardPage({
   const [notice, setNotice] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
+
+  // Pengelolaan Folder Materi
+  const [openFolderId, setOpenFolderId] = useState<string | null>(null);
+  const [showFolderForm, setShowFolderForm] = useState(false);
+  const [newFolderName, setNewFolderName] = useState('');
+  const [newFolderDesc, setNewFolderDesc] = useState('');
 
   // Pengaturan Lembaga, PIN & Pengumuman Khusus
   const [namaPramukaKhusus, setNamaPramukaKhusus] = useState(institution.namaPramukaKhusus);
@@ -112,6 +155,16 @@ export function AdminDashboardPage({
     );
   };
 
+  const handleCreateFolderSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!newFolderName.trim()) return;
+    onCreateFolder(newFolderName.trim(), newFolderDesc.trim());
+    setNewFolderName('');
+    setNewFolderDesc('');
+    setShowFolderForm(false);
+    showNotice('Folder materi baru berhasil dibuat.');
+  };
+
   const handleSaveLembaga = (e: FormEvent) => {
     e.preventDefault();
     const parsedExpiry = new Date(pengumumanExpiresAt);
@@ -135,17 +188,19 @@ export function AdminDashboardPage({
 
   const query = searchQuery.trim().toLowerCase();
 
-  const filteredMateri = useMemo(
-    () =>
-      !query
-        ? materiList
-        : materiList.filter(
-            (m) =>
-              m.title.toLowerCase().includes(query) ||
-              m.category.toLowerCase().includes(query)
-          ),
-    [materiList, query]
-  );
+  const filteredMateri = useMemo(() => {
+    let base = materiList;
+    if (openFolderId) {
+      base = base.filter((m) => m.folderId === openFolderId);
+    }
+    if (!query) return base;
+    return base.filter(
+      (m) =>
+        m.title.toLowerCase().includes(query) ||
+        m.category.toLowerCase().includes(query) ||
+        (m.fileMeta?.fileName || '').toLowerCase().includes(query)
+    );
+  }, [materiList, openFolderId, query]);
 
   const filteredKegiatan = useMemo(
     () =>
@@ -172,6 +227,10 @@ export function AdminDashboardPage({
           ),
     [labTasks, query]
   );
+
+  const activeFolder = openFolderId
+    ? folders.find((f) => f.id === openFolderId) || null
+    : null;
 
   const renderDeleteControls = (
     moduleType: ContentModuleType,
@@ -241,7 +300,7 @@ export function AdminDashboardPage({
             Dasbor Kelola Konten · {institution.namaPramukaKhusus}
           </h1>
           <p className="text-xs text-krem/80">
-            Seluruh konten bawaan maupun konten baru terdaftar di sini. Pilih Edit atau Tambah Baru untuk membuka editor terpadu.
+            Kelola folder materi, penulisan manual, unggahan Word/Excel/PDF, kegiatan, tugas lab, dan PIN Gudep.
           </p>
         </div>
 
@@ -300,6 +359,287 @@ export function AdminDashboardPage({
         </div>
       )}
 
+      {/* PENGELOLAAN FOLDER MATERI */}
+      {activeSection === 'materi' && (
+        <section className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-sm sm:text-base font-bold text-cokelat dark:text-[#F5EFE8]">
+                Folder Materi Pembina
+              </h2>
+              <p className="text-xs text-cokelat/70 dark:text-[#B8A39B]">
+                Kelompokkan materi per topik dan lihat pratinjau kecil setiap file di dalamnya.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {openFolderId && (
+                <button
+                  type="button"
+                  onClick={() => setOpenFolderId(null)}
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] text-xs font-semibold text-cokelat dark:text-[#F5EFE8]"
+                >
+                  Lihat Semua Materi
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowFolderForm((v) => !v)}
+                className="min-h-[38px] px-3 py-1.5 rounded-xl bg-cokelat text-krem dark:bg-[#E8C597] dark:text-[#241712] text-xs font-semibold flex items-center gap-1.5"
+              >
+                <FolderPlus className="w-4 h-4" aria-hidden="true" />
+                <span>Buat Folder</span>
+              </button>
+            </div>
+          </div>
+
+          {showFolderForm && (
+            <form
+              onSubmit={handleCreateFolderSubmit}
+              className="rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] p-3.5 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end"
+            >
+              <div className="sm:col-span-5">
+                <label htmlFor="new-folder-name" className="block text-xs font-medium mb-1">
+                  Nama Folder
+                </label>
+                <input
+                  id="new-folder-name"
+                  type="text"
+                  value={newFolderName}
+                  onChange={(e) => setNewFolderName(e.target.value)}
+                  placeholder="Contoh: Modul Persami 2026"
+                  className="w-full min-h-[40px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#241B18] border border-khaki/35 dark:border-[#3E2D26] text-xs sm:text-sm"
+                  required
+                />
+              </div>
+              <div className="sm:col-span-5">
+                <label htmlFor="new-folder-desc" className="block text-xs font-medium mb-1">
+                  Keterangan Singkat
+                </label>
+                <input
+                  id="new-folder-desc"
+                  type="text"
+                  value={newFolderDesc}
+                  onChange={(e) => setNewFolderDesc(e.target.value)}
+                  placeholder="Contoh: Berkas jadwal & panduan regu"
+                  className="w-full min-h-[40px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#241B18] border border-khaki/35 dark:border-[#3E2D26] text-xs sm:text-sm"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <button
+                  type="submit"
+                  className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-hijau text-krem text-xs font-semibold"
+                >
+                  Simpan
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* Kartu Daftar Folder dengan Indikasi Jenis File */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {folders.map((folder) => {
+              const itemsInFolder = materiList.filter((m) => m.folderId === folder.id);
+              const isOpened = openFolderId === folder.id;
+              const typesSet = Array.from(
+                new Set(itemsInFolder.map((m) => m.sourceType || 'manual'))
+              );
+              const typeLabels = typesSet.map((t) =>
+                t === 'manual' ? 'Manual' : t === 'word' ? 'Word' : t === 'excel' ? 'Excel' : 'PDF'
+              );
+
+              return (
+                <div
+                  key={folder.id}
+                  className={`rounded-xl border p-3.5 transition-colors flex flex-col justify-between gap-2.5 ${
+                    isOpened
+                      ? 'bg-[#FAF3E8] dark:bg-[#2D211B] border-cokelat dark:border-[#E8C597]'
+                      : 'bg-krem dark:bg-[#1B1310] border-khaki/35 dark:border-[#3E2D26] hover:border-cokelat'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setOpenFolderId(isOpened ? null : folder.id)}
+                    className="text-left space-y-1.5 w-full"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-2 font-display font-bold text-sm text-cokelat dark:text-[#F5EFE8]">
+                        {isOpened ? (
+                          <FolderOpen className="w-4 h-4 text-cokelat dark:text-[#E8C597]" />
+                        ) : (
+                          <Folder className="w-4 h-4 text-cokelat dark:text-[#E8C597]" />
+                        )}
+                        <span className="truncate">{folder.name}</span>
+                      </span>
+                      <span className="text-[11px] font-mono font-semibold text-hijau dark:text-[#81C784] shrink-0">
+                        {itemsInFolder.length} file
+                      </span>
+                    </div>
+
+                    {folder.description && (
+                      <p className="text-[11px] text-cokelat/70 dark:text-[#B8A39B] truncate">
+                        {folder.description}
+                      </p>
+                    )}
+
+                    {/* Indikasi Jenis File di Dalam Folder */}
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px] text-cokelat/80 dark:text-[#D9C7BF]">
+                      {typesSet.length === 0 ? (
+                        <span className="text-cokelat/55 dark:text-[#B8A39B]">Folder masih kosong</span>
+                      ) : (
+                        <>
+                          {typesSet.map((t) => {
+                            const vis = getDocumentTypeVisual(t);
+                            const TypeIcon = t === 'manual' ? Pencil : vis.icon;
+                            return (
+                              <span
+                                key={t}
+                                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded ${vis.bgTone} ${vis.iconColor}`}
+                              >
+                                <TypeIcon className="w-3 h-3" aria-hidden="true" />
+                                <span className="text-[10px] font-semibold">
+                                  {t === 'manual'
+                                    ? 'Manual'
+                                    : t === 'word'
+                                    ? 'Word'
+                                    : t === 'excel'
+                                    ? 'Excel'
+                                    : 'PDF'}
+                                </span>
+                              </span>
+                            );
+                          })}
+                          <span className="text-[10px] text-cokelat/60 dark:text-[#B8A39B]">
+                            ({typeLabels.join(', ')})
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </button>
+
+                  {folders.length > 1 && (
+                    <div className="flex items-center justify-between pt-1.5 border-t border-khaki/25 dark:border-[#3E2D26] text-[11px]">
+                      <span className="text-cokelat/65 dark:text-[#B8A39B]">
+                        {isOpened ? 'Pratinjau terbuka di bawah' : 'Ketuk untuk buka folder'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (openFolderId === folder.id) setOpenFolderId(null);
+                          onDeleteFolder(folder.id);
+                          showNotice(`Folder "${folder.name}" dihapus.`);
+                        }}
+                        className="text-merah hover:underline font-semibold"
+                      >
+                        Hapus Folder
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Saat Folder Dibuka: Pratinjau Kecil Setiap File Terlihat Langsung */}
+          {activeFolder && (
+            <div className="rounded-xl bg-krem/70 dark:bg-[#1B1310] border border-cokelat/30 dark:border-[#E8C597]/30 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-display text-sm font-bold text-cokelat dark:text-[#F5EFE8] flex items-center gap-2">
+                  <FolderOpen className="w-4 h-4 text-cokelat dark:text-[#E8C597]" />
+                  <span>Isi Folder: {activeFolder.name}</span>
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setOpenFolderId(null)}
+                  className="text-xs font-semibold text-cokelat dark:text-[#E8C597] underline"
+                >
+                  Tutup Folder
+                </button>
+              </div>
+
+              {filteredMateri.length === 0 ? (
+                <p className="text-xs text-cokelat/65 dark:text-[#B8A39B]">
+                  Belum ada file materi di folder ini. Klik Tambah Baru untuk mengisi folder.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {filteredMateri.map((item) => {
+                    const typeMeta = renderMateriTypeBadge(item);
+                    const TypeIcon = typeMeta.icon;
+                    const snippet =
+                      stripHtmlToText(item.contentHtml || '') || item.summary;
+                    return (
+                      <div
+                        key={item.id}
+                        className="rounded-xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-3.5 space-y-2.5 flex flex-col justify-between"
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-2 text-[11px]">
+                            <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md font-semibold ${typeMeta.bg} ${typeMeta.color}`}>
+                              <TypeIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>{typeMeta.label}</span>
+                            </span>
+                            <span
+                              className={`font-semibold ${
+                                item.isPublished === false
+                                  ? 'text-amber-700 dark:text-amber-300'
+                                  : 'text-hijau dark:text-[#81C784]'
+                              }`}
+                            >
+                              {item.isPublished === false ? 'Pratinjau' : 'Terbit'}
+                            </span>
+                          </div>
+                          <p className="font-display font-bold text-sm text-cokelat dark:text-[#F5EFE8]">
+                            {item.title}
+                          </p>
+                          {/* Pratinjau kecil isi file */}
+                          <div className="rounded-lg bg-krem dark:bg-[#1B1310] border border-khaki/25 dark:border-[#3E2D26] p-2.5 text-xs text-cokelat/80 dark:text-[#D7C4B8] line-clamp-3 leading-relaxed">
+                            {snippet}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-1">
+                          {item.isPublished === false ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onPublishMateri(item.id);
+                                showNotice(`"${item.title}" diterbitkan untuk anggota.`);
+                              }}
+                              className="min-h-[34px] px-2.5 rounded-lg bg-hijau text-krem text-[11px] font-semibold flex items-center gap-1"
+                            >
+                              <Send className="w-3 h-3" />
+                              <span>Terbitkan</span>
+                            </button>
+                          ) : (
+                            <span className="text-[11px] text-cokelat/60 dark:text-[#B8A39B]">
+                              {item.category}
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onOpenEditor({
+                                mode: 'edit',
+                                moduleType: 'materi',
+                                itemId: item.id,
+                              })
+                            }
+                            className="min-h-[34px] px-3 rounded-lg bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] text-xs font-semibold text-cokelat dark:text-[#F5EFE8]"
+                          >
+                            Edit
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* Pusat Daftar Item Konten (Tanpa Form Menumpuk) */}
       {activeSection !== 'lembaga' && (
         <section className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] overflow-hidden">
@@ -339,44 +679,78 @@ export function AdminDashboardPage({
             </button>
           </div>
 
-          {/* Daftar Materi (Bawaan + Baru) */}
+          {/* Daftar Materi (Bawaan + Baru + Unggahan Dokumen) */}
           {activeSection === 'materi' && (
             <div className="divide-y divide-khaki/25 dark:divide-[#3E2D26]">
               {filteredMateri.length === 0 ? (
                 <p className="p-6 text-center text-xs text-cokelat/70 dark:text-[#B8A39B]">
-                  Tidak ada materi yang sesuai pencarian.
+                  Tidak ada materi yang sesuai filter.
                 </p>
               ) : (
                 filteredMateri.map((item) => {
                   const badge = getSourceBadge(item.id);
+                  const typeMeta = renderMateriTypeBadge(item);
+                  const TypeIcon = typeMeta.icon;
                   const preview =
                     stripHtmlToText(item.contentHtml || '') || item.summary;
+                  const folderName = item.folderId
+                    ? folders.find((f) => f.id === item.folderId)?.name
+                    : null;
+
                   return (
                     <div
                       key={item.id}
                       className="p-4 flex items-center justify-between gap-3 hover:bg-krem/50 dark:hover:bg-[#1B1310]/50 transition-colors"
                     >
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                          <span className={`px-2 py-0.5 rounded-md font-semibold ${badge.tone}`}>
-                            {badge.label}
-                          </span>
-                          <span className="font-semibold text-hijau dark:text-[#81C784]">
-                            {item.category}
-                          </span>
-                          <span className="text-cokelat/60 dark:text-[#B8A39B]">
-                            · {item.duration}
-                          </span>
+                      <div className="flex items-start gap-3 min-w-0">
+                        <span
+                          className={`w-10 h-10 rounded-xl ${typeMeta.bg} ${typeMeta.color} flex items-center justify-center shrink-0 mt-0.5`}
+                        >
+                          <TypeIcon className="w-4 h-4" aria-hidden="true" />
+                        </span>
+
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                            <span className={`px-2 py-0.5 rounded-md font-semibold ${badge.tone}`}>
+                              {badge.label}
+                            </span>
+                            <span className={`font-semibold ${typeMeta.color}`}>
+                              {typeMeta.label}
+                            </span>
+                            {item.isPublished === false && (
+                              <span className="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-800 dark:text-amber-300 font-semibold">
+                                Simpan Pratinjau
+                              </span>
+                            )}
+                            {folderName && (
+                              <span className="text-cokelat/65 dark:text-[#B8A39B]">
+                                · Folder: {folderName}
+                              </span>
+                            )}
+                          </div>
+                          <p className="font-display font-bold text-sm text-cokelat dark:text-[#F5EFE8] truncate">
+                            {item.title}
+                          </p>
+                          <p className="text-xs text-cokelat/70 dark:text-[#B8A39B] truncate">
+                            {item.category} · {preview}
+                          </p>
                         </div>
-                        <p className="font-display font-bold text-sm text-cokelat dark:text-[#F5EFE8] truncate">
-                          {item.title}
-                        </p>
-                        <p className="text-xs text-cokelat/70 dark:text-[#B8A39B] truncate">
-                          {preview}
-                        </p>
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
+                        {item.isPublished === false && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onPublishMateri(item.id);
+                              showNotice(`Materi "${item.title}" diterbitkan ke anggota.`);
+                            }}
+                            className="min-h-[40px] px-3 py-1.5 rounded-xl bg-hijau text-krem text-xs font-semibold flex items-center gap-1"
+                          >
+                            <Send className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span className="hidden sm:inline">Terbitkan</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() =>

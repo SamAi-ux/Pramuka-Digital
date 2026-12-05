@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BottomNav } from './components/BottomNav';
+import { FloatingLiveChat } from './components/FloatingLiveChat';
 import { Header } from './components/Header';
 import { SidebarMenu } from './components/SidebarMenu';
 import {
@@ -13,6 +14,7 @@ import {
   INITIAL_KEGIATAN,
   INITIAL_LAB_TASKS,
   INITIAL_MATERI,
+  INITIAL_MATERI_FOLDERS,
   INITIAL_SKU,
   INITIAL_USER_PROFILE,
   isPembinaTingkatan,
@@ -28,6 +30,7 @@ import { ProfilPage } from './pages/ProfilPage';
 import {
   AppSettings,
   AuthSession,
+  ChatMessage,
   ContentModuleType,
   DailyCheckinState,
   EditorTarget,
@@ -37,6 +40,7 @@ import {
   LabTaskItem,
   LabToolKey,
   LabViewState,
+  MateriFolder,
   MateriItem,
   MateriSubTab,
   NotificationItem,
@@ -44,6 +48,10 @@ import {
   TabKey,
   UserProfile,
 } from './types/scout';
+import {
+  createInitialPembinaChatMessages,
+  pruneExpiredChatMessages,
+} from './utils/chatBot';
 
 const STORAGE_KEYS = {
   auth: 'pramuka_digital_auth_v1',
@@ -55,6 +63,8 @@ const STORAGE_KEYS = {
   notifRead: 'pramuka_digital_notif_read_v1',
   checkin: 'pramuka_digital_checkin_v3',
   materi: 'pramuka_digital_materi_v3',
+  folders: 'pramuka_digital_folders_v1',
+  chat: 'pramuka_digital_chat_v1',
   sku: 'pramuka_digital_sku_v2',
   kegiatan: 'pramuka_digital_kegiatan_v3',
   labTasks: 'pramuka_digital_lab_tasks_v2',
@@ -229,6 +239,18 @@ export default function App() {
     return mergeWithDefaults(stored, INITIAL_LAB_TASKS, deleted);
   });
 
+  const [materiFolders, setMateriFolders] = useState<MateriFolder[]>(() =>
+    loadFromStorage<MateriFolder[]>(STORAGE_KEYS.folders, INITIAL_MATERI_FOLDERS)
+  );
+
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>(() => {
+    const stored = loadFromStorage<ChatMessage[] | null>(STORAGE_KEYS.chat, null);
+    if (!stored || stored.length === 0) {
+      return createInitialPembinaChatMessages(INITIAL_INSTITUTION_CONFIG);
+    }
+    return pruneExpiredChatMessages(stored).kept;
+  });
+
   // Gabungan master seluruh konten bawaan + lembaga + konten baru untuk Dasbor Pembina
   const masterMateriList = useMemo(() => {
     const map = new Map<string, MateriItem>();
@@ -318,6 +340,14 @@ export default function App() {
   useEffect(() => {
     saveToStorage(STORAGE_KEYS.labTasks, labTasks);
   }, [labTasks]);
+
+  useEffect(() => {
+    saveToStorage(STORAGE_KEYS.folders, materiFolders);
+  }, [materiFolders]);
+
+  useEffect(() => {
+    saveToStorage(STORAGE_KEYS.chat, chatMessages);
+  }, [chatMessages]);
 
   // Timer otomatis mengakhiri Tampilan Khusus & Kartu Pembina setelah batas waktu berakhir
   useEffect(() => {
@@ -600,34 +630,95 @@ export default function App() {
     window.setTimeout(() => setAdminNotice(''), 3200);
   }, []);
 
+  const handleCreateFolder = (name: string, description?: string) => {
+    const folder: MateriFolder = {
+      id: `folder-${Date.now()}`,
+      name,
+      description: description || undefined,
+      createdAt: new Date().toISOString(),
+    };
+    setMateriFolders((prev) => [...prev, folder]);
+  };
+
+  const handleDeleteFolder = (folderId: string) => {
+    setMateriFolders((prev) => prev.filter((f) => f.id !== folderId));
+    setMateriList((prev) =>
+      prev.map((m) => (m.folderId === folderId ? { ...m, folderId: null } : m))
+    );
+    setInstitution((prev) => ({
+      ...prev,
+      materi: prev.materi.map((m) =>
+        m.folderId === folderId ? { ...m, folderId: null } : m
+      ),
+    }));
+  };
+
+  const handlePublishMateri = (id: string) => {
+    const nowIso = new Date().toISOString();
+    setMateriList((prev) =>
+      prev.map((m) =>
+        m.id === id ? { ...m, isPublished: true, updatedAt: nowIso } : m
+      )
+    );
+    setInstitution((prev) => ({
+      ...prev,
+      materi: prev.materi.map((m) =>
+        m.id === id ? { ...m, isPublished: true, updatedAt: nowIso } : m
+      ),
+    }));
+  };
+
   // Simpan konten dari ContentEditorPage dan sinkronkan ke Tampilan Umum & Khusus
   const handleSaveEditorContent = (payload: SaveEditorPayload) => {
     if (payload.moduleType === 'materi' && payload.materiData) {
       const data = payload.materiData;
+      const isDraftPreview = data.isPublished === false;
       if (payload.mode === 'edit' && payload.itemId) {
         const targetId = payload.itemId;
         setMateriList((prev) => {
           const exists = prev.some((m) => m.id === targetId);
           if (exists) {
-            return prev.map((m) => (m.id === targetId ? { ...m, ...data } : m));
+            return prev.map((m) =>
+              m.id === targetId
+                ? { ...m, ...data, createdAt: m.createdAt || data.createdAt }
+                : m
+            );
           }
           const existingInst = institution.materi.find((m) => m.id === targetId);
-          return [{ id: targetId, completed: existingInst?.completed ?? false, ...data }, ...prev];
+          return [
+            {
+              id: targetId,
+              completed: existingInst?.completed ?? false,
+              createdAt: existingInst?.createdAt || data.createdAt,
+              ...data,
+            },
+            ...prev,
+          ];
         });
         setInstitution((prev) => {
           const exists = prev.materi.some((m) => m.id === targetId);
           return {
             ...prev,
             materi: exists
-              ? prev.materi.map((m) => (m.id === targetId ? { ...m, ...data } : m))
+              ? prev.materi.map((m) =>
+                  m.id === targetId
+                    ? { ...m, ...data, createdAt: m.createdAt || data.createdAt }
+                    : m
+                )
               : [{ id: targetId, completed: false, ...data }, ...prev.materi],
           };
         });
-        showTempAdminNotice(`Materi "${data.title}" berhasil diperbarui.`);
+        showTempAdminNotice(
+          isDraftPreview
+            ? `Pratinjau materi "${data.title}" disimpan (belum diterbitkan).`
+            : `Materi "${data.title}" berhasil diperbarui.`
+        );
       } else {
+        const nowIso = new Date().toISOString();
         const newItem: MateriItem = {
           id: `custom-mat-${Date.now()}`,
           completed: false,
+          createdAt: data.createdAt || nowIso,
           ...data,
         };
         setMateriList((prev) => [newItem, ...prev]);
@@ -635,7 +726,11 @@ export default function App() {
           ...prev,
           materi: [newItem, ...prev.materi],
         }));
-        showTempAdminNotice(`Materi baru "${data.title}" berhasil ditambahkan.`);
+        showTempAdminNotice(
+          isDraftPreview
+            ? `Pratinjau materi "${data.title}" berhasil disimpan.`
+            : `Materi baru "${data.title}" berhasil diterbitkan.`
+        );
       }
       setAdminSectionTab('materi');
       setEditorTarget(null);
@@ -772,6 +867,9 @@ export default function App() {
     setRemainingSeconds(secs);
     setIsInstitutionMode(true);
     setNotificationsRead(false);
+    if (chatMessages.length === 0) {
+      setChatMessages(createInitialPembinaChatMessages(institution));
+    }
     setActiveTab('beranda');
     setEditorTarget(null);
     setIsAdminViewOpen(false);
@@ -906,6 +1004,7 @@ export default function App() {
             activeSubTab={materiSubTab}
             onSelectSubTab={setMateriSubTab}
             materiList={activeMateriList}
+            folders={materiFolders}
             skuList={skuList}
             selectedMateriId={selectedMateriId}
             onSelectMateri={setSelectedMateriId}
@@ -922,6 +1021,7 @@ export default function App() {
                 existingMateri={editingMateri}
                 existingKegiatan={editingKegiatan}
                 existingLabTask={editingLabTask}
+                folders={materiFolders}
                 onSave={handleSaveEditorContent}
                 onCancel={() => setEditorTarget(null)}
               />
@@ -931,10 +1031,14 @@ export default function App() {
                 materiList={masterMateriList}
                 kegiatanList={masterKegiatanList}
                 labTasks={masterLabTasks}
+                folders={materiFolders}
                 activeSection={adminSectionTab}
                 externalNotice={adminNotice}
                 onChangeSection={setAdminSectionTab}
                 onUpdateInstitution={handleUpdateInstitution}
+                onCreateFolder={handleCreateFolder}
+                onDeleteFolder={handleDeleteFolder}
+                onPublishMateri={handlePublishMateri}
                 onOpenEditor={setEditorTarget}
                 onDeleteContent={handleDeleteContent}
                 onBackToProfile={() => setIsAdminViewOpen(false)}
@@ -963,7 +1067,24 @@ export default function App() {
           ))}
       </main>
 
-      <BottomNav activeTab={activeTab} onSelectTab={handleSelectTab} />
+      {/* Gelembung Live Chat hanya muncul di Pramuka Khusus (kode pembina valid) */}
+      {effectiveInstitutionMode && (
+        <FloatingLiveChat
+          isInstitutionMode={effectiveInstitutionMode}
+          user={user}
+          institution={institution}
+          kegiatanList={activeKegiatanList}
+          materiList={activeMateriList}
+          messages={chatMessages}
+          onChangeMessages={setChatMessages}
+        />
+      )}
+
+      <BottomNav
+        activeTab={activeTab}
+        isInstitutionMode={effectiveInstitutionMode}
+        onSelectTab={handleSelectTab}
+      />
     </div>
   );
 }
