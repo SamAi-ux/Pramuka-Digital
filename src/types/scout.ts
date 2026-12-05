@@ -87,6 +87,7 @@ export interface MateriFolder {
   id: string;
   name: string;
   description?: string;
+  institutionId?: string | null;
   createdAt: string;
 }
 
@@ -113,6 +114,7 @@ export type ChatDeliveryStatus = 'sent' | 'read';
 
 export interface ChatMessage {
   id: string;
+  institutionId?: string;
   sender: ChatSender;
   senderLabel: string;
   kind: ChatMessageKind;
@@ -182,6 +184,7 @@ export interface NotificationItem {
 }
 
 export interface InstitutionConfig {
+  id: string;
   namaPramukaKhusus: string;
   namaGudep: string;
   nomorGudep: string;
@@ -193,6 +196,13 @@ export interface InstitutionConfig {
   materi: MateriItem[];
   kegiatan: KegiatanItem[];
   labTasks: LabTaskItem[];
+}
+
+export interface AccessActivationResult {
+  ok: boolean;
+  status: 'active' | 'expired' | 'invalid';
+  message?: string;
+  institutionName?: string;
 }
 
 export interface P3kScenario {

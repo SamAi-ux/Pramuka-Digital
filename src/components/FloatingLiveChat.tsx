@@ -193,6 +193,9 @@ export function FloatingLiveChat({
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const listBottomRef = useRef<HTMLDivElement | null>(null);
+  const scopedMessages = messages.filter(
+    (m) => m.institutionId === institution.id
+  );
   const messagesRef = useRef(messages);
   messagesRef.current = messages;
 
@@ -221,7 +224,7 @@ export function FloatingLiveChat({
       setUnreadCount(0);
       listBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [isInstitutionMode, isOpen, messages.length, isTyping]);
+  }, [isInstitutionMode, isOpen, scopedMessages.length, isTyping]);
 
   useEffect(() => {
     return () => {
@@ -283,6 +286,7 @@ export function FloatingLiveChat({
 
       const replyMsg: ChatMessage = {
         id: `chat-reply-${now}`,
+        institutionId: institution.id,
         sender: forwarded ? 'pembina' : 'bot',
         senderLabel,
         kind: 'text',
@@ -312,6 +316,7 @@ export function FloatingLiveChat({
     const msgId = `chat-u-${now}`;
     const newMsg: ChatMessage = {
       id: msgId,
+      institutionId: institution.id,
       sender: 'user',
       senderLabel: user.usernameKakak || user.name,
       kind: 'text',
@@ -354,6 +359,7 @@ export function FloatingLiveChat({
       const msgId = `chat-att-${now}`;
       const newMsg: ChatMessage = {
         id: msgId,
+        institutionId: institution.id,
         sender: 'user',
         senderLabel: user.usernameKakak || user.name,
         kind,
@@ -431,6 +437,7 @@ export function FloatingLiveChat({
         const msgId = `chat-aud-${now}`;
         const newMsg: ChatMessage = {
           id: msgId,
+          institutionId: institution.id,
           sender: 'user',
           senderLabel: user.usernameKakak || user.name,
           kind: 'audio',
@@ -562,12 +569,12 @@ export function FloatingLiveChat({
 
           {/* Daftar Pesan */}
           <div className="flex-1 overflow-y-auto p-3.5 space-y-3 bg-[#FAF8F5] dark:bg-[#181210]">
-            {messages.length === 0 ? (
+            {scopedMessages.length === 0 ? (
               <p className="text-center text-xs text-cokelat/60 dark:text-[#B8A39B] py-10">
-                Belum ada percakapan. Mulai kirim pesan, foto, rekaman suara, atau file.
+                Belum ada percakapan untuk {institution.namaPramukaKhusus}. Mulai kirim pesan, foto, rekaman suara, atau file.
               </p>
             ) : (
-              messages.map((msg) => {
+              scopedMessages.map((msg) => {
                 const isUser = msg.sender === 'user';
                 const permanent = isPermanentChatMessage(msg);
                 const nearExpiry = isWithin24HoursOfExpiry(msg, nowMs);

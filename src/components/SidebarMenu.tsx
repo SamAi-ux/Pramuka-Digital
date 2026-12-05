@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { FormEvent, useEffect, useState } from 'react';
 import {
+  AccessActivationResult,
   AppSettings,
   DailyCheckinState,
   InstitutionConfig,
@@ -28,6 +29,7 @@ import {
   SkuItem,
   UserProfile,
 } from '../types/scout';
+import { SpecialAccessForm } from './SpecialAccessForm';
 
 interface SidebarMenuProps {
   isOpen: boolean;
@@ -42,7 +44,10 @@ interface SidebarMenuProps {
   notifications: NotificationItem[];
   onClose: () => void;
   onOpenAccountSettings: () => void;
-  onActivateInstitution: (pin: string) => { ok: boolean; message?: string };
+  onActivateInstitution: (
+    namaPramukaKhusus: string,
+    pinAkses: string
+  ) => AccessActivationResult;
   onExitInstitution: () => void;
   onUpdateSettings: (updated: AppSettings) => void;
   onMarkNotificationsRead: () => void;
@@ -77,16 +82,10 @@ export function SidebarMenu({
   onLogout,
 }: SidebarMenuProps) {
   const [panel, setPanel] = useState<SidebarPanel>('menu');
-  const [codeInput, setCodeInput] = useState('');
-  const [codeFeedback, setCodeFeedback] = useState<{
-    type: 'error' | 'success';
-    text: string;
-  } | null>(null);
 
   useEffect(() => {
     if (!isOpen) {
       setPanel('menu');
-      setCodeFeedback(null);
       return;
     }
 
@@ -107,26 +106,6 @@ export function SidebarMenu({
   const materiDone = materiList.filter((m) => m.completed).length;
   const skuDone = skuList.filter((s) => s.achieved).length;
   const labDone = labTasks.filter((t) => t.completed).length;
-
-  const handleSubmitCode = (e: FormEvent) => {
-    e.preventDefault();
-    const res = onActivateInstitution(codeInput.trim());
-    if (!res.ok) {
-      setCodeFeedback({
-        type: 'error',
-        text: res.message || 'Kode khusus Pembina tidak valid.',
-      });
-      return;
-    }
-    setCodeInput('');
-    setCodeFeedback({
-      type: 'success',
-      text: 'Kode valid. Tampilan Khusus Pembina aktif.',
-    });
-    window.setTimeout(() => {
-      onClose();
-    }, 550);
-  };
 
   return (
     <div
@@ -248,7 +227,6 @@ export function SidebarMenu({
               <button
                 type="button"
                 onClick={() => {
-                  setCodeFeedback(null);
                   setPanel('code');
                 }}
                 className="w-full min-h-[48px] px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#261D19] border border-[#A1887F]/25 dark:border-[#3E2D26] hover:border-[#4E342E]/45 text-left flex items-center justify-between gap-3 transition-colors"
@@ -404,15 +382,19 @@ export function SidebarMenu({
           {/* Panel Kode Akses Pramuka Khusus */}
           {panel === 'code' && (
             <div className="space-y-3.5">
-              <h2 className="font-display text-base font-bold">Kode Akses Pramuka Khusus</h2>
+              <h2 className="font-display text-base font-bold">
+                Masuk Pramuka Khusus
+              </h2>
               <p className="text-xs text-[#4E342E]/80 dark:text-[#D7C4B8] leading-relaxed">
-                Masukkan kode akses Pramuka Khusus dari Pembina untuk menampilkan pengumuman resmi serta materi, kegiatan, dan tugas khusus Gugus Depan.
+                Masukkan Nama Pramuka Khusus dan Pin Akses gugus depan Anda untuk membuka materi, agenda, chat, dan informasi khusus kelompok Anda.
               </p>
 
               {isInstitutionMode ? (
                 <div className="rounded-xl bg-[#4E342E] text-[#FAF8F5] p-4 space-y-3">
                   <div>
-                    <p className="text-[11px] text-[#FAF8F5]/75">Mode Khusus Sedang Aktif</p>
+                    <p className="text-[11px] text-[#FAF8F5]/75">
+                      Lingkungan Gugus Depan Aktif
+                    </p>
                     <p className="font-display font-bold text-sm mt-0.5">
                       {institution.namaPramukaKhusus}
                     </p>
@@ -424,7 +406,6 @@ export function SidebarMenu({
                     type="button"
                     onClick={() => {
                       onExitInstitution();
-                      setCodeFeedback(null);
                     }}
                     className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[#FAF8F5] text-[#4E342E] text-xs font-semibold hover:bg-[#EFE7DC]"
                   >
@@ -432,49 +413,12 @@ export function SidebarMenu({
                   </button>
                 </div>
               ) : (
-                <form
-                  onSubmit={handleSubmitCode}
-                  className="rounded-xl bg-white dark:bg-[#261D19] border border-[#A1887F]/30 dark:border-[#3E2D26] p-3.5 space-y-3"
-                >
-                  <div>
-                    <label
-                      htmlFor="sidebar-pembina-code"
-                      className="block text-xs font-medium mb-1.5"
-                    >
-                      Kode Akses Pramuka Khusus
-                    </label>
-                    <input
-                      id="sidebar-pembina-code"
-                      type="password"
-                      maxLength={12}
-                      value={codeInput}
-                      onChange={(e) => setCodeInput(e.target.value)}
-                      placeholder="Masukkan kode akses dari Pembina"
-                      className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[#FAF8F5] dark:bg-[#1A1310] border border-[#A1887F]/40 dark:border-[#4A372F] text-sm font-mono focus:outline-none focus:border-[#4E342E]"
-                      required
-                    />
-                  </div>
-
-                  {codeFeedback && (
-                    <p
-                      className={`text-xs font-medium ${
-                        codeFeedback.type === 'error'
-                          ? 'text-[#C62828] dark:text-[#F28B82]'
-                          : 'text-[#2E7D32] dark:text-[#81C784]'
-                      }`}
-                    >
-                      {codeFeedback.text}
-                    </p>
-                  )}
-
-                  <button
-                    type="submit"
-                    className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-[#4E342E] text-[#FAF8F5] hover:bg-[#3E2723] text-xs font-semibold flex items-center justify-center gap-1.5"
-                  >
-                    <Check className="w-4 h-4" />
-                    <span>Aktifkan Tampilan Khusus</span>
-                  </button>
-                </form>
+                <SpecialAccessForm
+                  onActivateInstitution={onActivateInstitution}
+                  onSuccess={() => {
+                    onClose();
+                  }}
+                />
               )}
             </div>
           )}
@@ -493,7 +437,7 @@ export function SidebarMenu({
                 },
                 {
                   title: 'Tampilan Umum vs Tampilan Khusus',
-                  desc: 'Masukkan Kode Akses Pramuka Khusus di menu sidebar atau Profil untuk membuka pengumuman khusus Pembina beserta materi dan tugas lembaga. Kartu pengumuman otomatis hilang saat batas waktunya berakhir.',
+                  desc: 'Masukkan Nama Pramuka Khusus dan Pin Akses di menu sidebar atau Profil untuk masuk ke lingkungan gugus depan Anda (materi, agenda, chat, dan pengumuman khusus kelompok).',
                 },
                 {
                   title: 'Lab Kepramukaan (5 Alat)',

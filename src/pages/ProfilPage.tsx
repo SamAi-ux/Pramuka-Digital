@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import { AvatarCropper } from '../components/AvatarCropper';
+import { SpecialAccessForm } from '../components/SpecialAccessForm';
 import {
   formatKakakUsername,
   isPembinaTingkatan,
@@ -17,6 +18,7 @@ import {
   TINGKATAN_OPTIONS,
 } from '../data/initialData';
 import {
+  AccessActivationResult,
   GudepProfile,
   InstitutionConfig,
   TingkatanKey,
@@ -33,7 +35,10 @@ interface ProfilPageProps {
   storageNotice: string;
   onSaveUser: (updated: UserProfile) => void;
   onOpenAdminDashboard: () => void;
-  onActivateInstitution: (pin: string) => { ok: boolean; message?: string };
+  onActivateInstitution: (
+    namaPramukaKhusus: string,
+    pinAkses: string
+  ) => AccessActivationResult;
   onExitInstitution: () => void;
   onLogout: () => void;
 }
@@ -77,9 +82,6 @@ export function ProfilPage({
 
   // State khusus siswa masuk Mode Pramuka Khusus
   const [showSpecialAccessBox, setShowSpecialAccessBox] = useState(false);
-  const [specialPinInput, setSpecialPinInput] = useState('');
-  const [specialNameFilter, setSpecialNameFilter] = useState('');
-  const [specialPinError, setSpecialPinError] = useState('');
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -179,31 +181,6 @@ export function ProfilPage({
     setAdminPinInput('');
     setShowAdminPinBox(false);
     onOpenAdminDashboard();
-  };
-
-  const handleSubmitSpecialAccess = (e: FormEvent) => {
-    e.preventDefault();
-    if (
-      specialNameFilter.trim() &&
-      !institution.namaPramukaKhusus
-        .toLowerCase()
-        .includes(specialNameFilter.trim().toLowerCase())
-    ) {
-      setSpecialPinError('Nama Pramuka Khusus tidak ditemukan.');
-      return;
-    }
-    const result = onActivateInstitution(specialPinInput.trim());
-    if (!result.ok) {
-      setSpecialPinError(
-        result.message ||
-          'PIN Akses Pramuka Khusus salah. Minta PIN resmi dari Pembina.'
-      );
-      return;
-    }
-    setSpecialPinError('');
-    setSpecialPinInput('');
-    setSpecialNameFilter('');
-    setShowSpecialAccessBox(false);
   };
 
   return (
@@ -534,7 +511,7 @@ export function ProfilPage({
                     Akses Pramuka Khusus
                   </h2>
                   <p className="text-xs text-cokelat/75 dark:text-[#D7C4B8]">
-                    Masukkan PIN dari Pembina untuk menampilkan materi, kegiatan, dan tugas lab khusus sekolah Anda.
+                    Masukkan Nama Pramuka Khusus dan Pin Akses untuk masuk ke lingkungan gugus depan Anda (materi, agenda, chat, dan informasi khusus kelompok).
                   </p>
                 </div>
 
@@ -542,7 +519,6 @@ export function ProfilPage({
                   <button
                     type="button"
                     onClick={() => {
-                      setSpecialPinError('');
                       setShowSpecialAccessBox(true);
                     }}
                     className="min-h-[44px] px-4 py-2 rounded-xl bg-cokelat text-krem hover:bg-cokelat/90 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
@@ -553,61 +529,12 @@ export function ProfilPage({
               </div>
 
               {showSpecialAccessBox && (
-                <form
-                  onSubmit={handleSubmitSpecialAccess}
-                  className="rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] p-3.5 space-y-3"
-                >
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label htmlFor="special-name-filter" className="block text-xs font-medium text-cokelat/80 dark:text-[#D7C4B8] mb-1">
-                        Nama Pramuka Khusus (Opsional)
-                      </label>
-                      <input
-                        id="special-name-filter"
-                        type="text"
-                        value={specialNameFilter}
-                        onChange={(e) => setSpecialNameFilter(e.target.value)}
-                        placeholder={institution.namaPramukaKhusus}
-                        className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-white dark:bg-[#241B18] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="special-pin-input" className="block text-xs font-medium text-cokelat/80 dark:text-[#D7C4B8] mb-1">
-                        PIN Akses dari Pembina
-                      </label>
-                      <input
-                        id="special-pin-input"
-                        type="password"
-                        maxLength={10}
-                        value={specialPinInput}
-                        onChange={(e) => setSpecialPinInput(e.target.value)}
-                        placeholder="Masukkan PIN khusus"
-                        className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-white dark:bg-[#241B18] border border-khaki/40 dark:border-[#3E2D26] text-sm font-mono text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  {specialPinError && (
-                    <p className="text-xs font-medium text-merah dark:text-[#F28B82]">{specialPinError}</p>
-                  )}
-
-                  <div className="flex items-center justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowSpecialAccessBox(false)}
-                      className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-white dark:bg-[#241B18] border border-khaki/40 dark:border-[#3E2D26] text-xs font-semibold text-cokelat dark:text-[#F5EFE8]"
-                    >
-                      Batal
-                    </button>
-                    <button
-                      type="submit"
-                      className="min-h-[40px] px-4 py-1.5 rounded-xl bg-hijau text-krem text-xs font-semibold hover:bg-hijau/90"
-                    >
-                      Aktifkan Mode Khusus
-                    </button>
-                  </div>
-                </form>
+                <SpecialAccessForm
+                  compact
+                  onActivateInstitution={onActivateInstitution}
+                  onSuccess={() => setShowSpecialAccessBox(false)}
+                  onCancel={() => setShowSpecialAccessBox(false)}
+                />
               )}
             </>
           )}

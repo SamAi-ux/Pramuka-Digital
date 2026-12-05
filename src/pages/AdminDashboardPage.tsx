@@ -15,7 +15,7 @@ import {
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
-import { FormEvent, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { getDocumentTypeVisual } from '../components/DocumentPreviewViewer';
 import {
   ContentModuleType,
@@ -32,8 +32,18 @@ import { stripHtmlToText } from '../utils/richContent';
 
 export type AdminSectionTab = 'materi' | 'kegiatan' | 'lab' | 'lembaga';
 
+export interface CreateInstitutionPayload {
+  namaPramukaKhusus: string;
+  namaGudep: string;
+  nomorGudep: string;
+  kota: string;
+  pinAkses: string;
+}
+
 interface AdminDashboardPageProps {
   institution: InstitutionConfig;
+  institutions: InstitutionConfig[];
+  managedScope: 'umum' | string;
   materiList: MateriItem[];
   kegiatanList: KegiatanItem[];
   labTasks: LabTaskItem[];
@@ -41,7 +51,9 @@ interface AdminDashboardPageProps {
   activeSection: AdminSectionTab;
   externalNotice?: string;
   onChangeSection: (section: AdminSectionTab) => void;
+  onChangeManagedScope: (scope: 'umum' | string) => void;
   onUpdateInstitution: (updated: InstitutionConfig) => void;
+  onCreateInstitution: (payload: CreateInstitutionPayload) => void;
   onCreateFolder: (name: string, description?: string) => void;
   onDeleteFolder: (folderId: string) => void;
   onPublishMateri: (id: string) => void;
@@ -90,8 +102,21 @@ function renderMateriTypeBadge(item: MateriItem) {
   };
 }
 
+function toDatetimeLocalValue(iso: string): string {
+  const parsed = Date.parse(iso);
+  const d = Number.isNaN(parsed)
+    ? new Date(Date.now() + 24 * 60 * 60 * 1000)
+    : new Date(parsed);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
+    d.getHours()
+  )}:${pad(d.getMinutes())}`;
+}
+
 export function AdminDashboardPage({
   institution,
+  institutions,
+  managedScope,
   materiList,
   kegiatanList,
   labTasks,
@@ -99,7 +124,9 @@ export function AdminDashboardPage({
   activeSection,
   externalNotice,
   onChangeSection,
+  onChangeManagedScope,
   onUpdateInstitution,
+  onCreateInstitution,
   onCreateFolder,
   onDeleteFolder,
   onPublishMateri,
@@ -117,6 +144,14 @@ export function AdminDashboardPage({
   const [newFolderName, setNewFolderName] = useState('');
   const [newFolderDesc, setNewFolderDesc] = useState('');
 
+  // Form tambah Gugus Depan / Pramuka Khusus baru
+  const [showNewInstForm, setShowNewInstForm] = useState(false);
+  const [newInstName, setNewInstName] = useState('');
+  const [newInstGudep, setNewInstGudep] = useState('');
+  const [newInstNomor, setNewInstNomor] = useState('');
+  const [newInstKota, setNewInstKota] = useState('');
+  const [newInstPin, setNewInstPin] = useState('');
+
   // Pengaturan Lembaga, PIN & Pengumuman Khusus
   const [namaPramukaKhusus, setNamaPramukaKhusus] = useState(institution.namaPramukaKhusus);
   const [namaGudep, setNamaGudep] = useState(institution.namaGudep);
@@ -127,16 +162,24 @@ export function AdminDashboardPage({
     institution.pengumumanJudul || 'Pengumuman Khusus Pembina'
   );
   const [pengumumanIsi, setPengumumanIsi] = useState(institution.pengumumanIsi || '');
-  const [pengumumanExpiresAt, setPengumumanExpiresAt] = useState(() => {
-    const parsed = Date.parse(institution.pengumumanExpiresAt);
-    const d = Number.isNaN(parsed)
-      ? new Date(Date.now() + 24 * 60 * 60 * 1000)
-      : new Date(parsed);
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
-      d.getHours()
-    )}:${pad(d.getMinutes())}`;
-  });
+  const [pengumumanExpiresAt, setPengumumanExpiresAt] = useState(() =>
+    toDatetimeLocalValue(institution.pengumumanExpiresAt)
+  );
+
+  useEffect(() => {
+    setNamaPramukaKhusus(institution.namaPramukaKhusus);
+    setNamaGudep(institution.namaGudep);
+    setNomorGudep(institution.nomorGudep);
+    setKota(institution.kota);
+    setPinAkses(institution.pinAkses);
+    setPengumumanJudul(institution.pengumumanJudul || 'Pengumuman Khusus Pembina');
+    setPengumumanIsi(institution.pengumumanIsi || '');
+    setPengumumanExpiresAt(toDatetimeLocalValue(institution.pengumumanExpiresAt));
+  }, [institution]);
+
+  useEffect(() => {
+    setOpenFolderId(null);
+  }, [managedScope]);
 
   const activeNotice = notice || externalNotice || '';
 
@@ -184,6 +227,25 @@ export function AdminDashboardPage({
       pengumumanExpiresAt: nextIsoExpiry,
     });
     showNotice('Identitas Gudep, Pengumuman Khusus, dan PIN Akses berhasil disimpan.');
+  };
+
+  const handleCreateInstitutionSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!newInstName.trim() || !newInstPin.trim()) return;
+    onCreateInstitution({
+      namaPramukaKhusus: newInstName.trim(),
+      namaGudep: newInstGudep.trim() || 'Gugus Depan Baru',
+      nomorGudep: newInstNomor.trim() || '00.000',
+      kota: newInstKota.trim() || 'Indonesia',
+      pinAkses: newInstPin.trim(),
+    });
+    setNewInstName('');
+    setNewInstGudep('');
+    setNewInstNomor('');
+    setNewInstKota('');
+    setNewInstPin('');
+    setShowNewInstForm(false);
+    showNotice('Gugus Depan Pramuka Khusus baru berhasil ditambahkan.');
   };
 
   const query = searchQuery.trim().toLowerCase();
@@ -295,13 +357,47 @@ export function AdminDashboardPage({
           </span>
         </div>
 
-        <div className="space-y-0.5">
-          <h1 className="font-display text-xl sm:text-2xl font-bold text-krem">
-            Dasbor Kelola Konten · {institution.namaPramukaKhusus}
-          </h1>
-          <p className="text-xs text-krem/80">
-            Kelola folder materi, penulisan manual, unggahan Word/Excel/PDF, kegiatan, tugas lab, dan PIN Gudep.
-          </p>
+        <div className="space-y-2">
+          <div className="space-y-0.5">
+            <h1 className="font-display text-xl sm:text-2xl font-bold text-krem">
+              Dasbor Kelola Konten ·{' '}
+              {managedScope === 'umum' && activeSection !== 'lembaga'
+                ? 'Pramuka Umum (Publik)'
+                : institution.namaPramukaKhusus}
+            </h1>
+            <p className="text-xs text-krem/80">
+              Setiap kelompok Pramuka Khusus memiliki materi, folder, agenda, chat, dan PIN akses terpisah untuk gugus depannya.
+            </p>
+          </div>
+
+          {/* Pemilih Lingkungan / Gugus Depan */}
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <label
+              htmlFor="admin-scope-select"
+              className="text-xs font-semibold text-krem/85 shrink-0"
+            >
+              Kelola Lingkungan:
+            </label>
+            <select
+              id="admin-scope-select"
+              value={
+                activeSection === 'lembaga' && managedScope === 'umum'
+                  ? institution.id
+                  : managedScope
+              }
+              onChange={(e) => onChangeManagedScope(e.target.value)}
+              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-krem text-cokelat text-xs font-bold"
+            >
+              {institutions.map((inst) => (
+                <option key={inst.id} value={inst.id}>
+                  Pramuka Khusus: {inst.namaPramukaKhusus} (PIN: {inst.pinAkses})
+                </option>
+              ))}
+              {activeSection !== 'lembaga' && (
+                <option value="umum">Pramuka Umum (Konten Publik/Bawaan)</option>
+              )}
+            </select>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1">
@@ -900,18 +996,117 @@ export function AdminDashboardPage({
 
       {/* Tab Pengaturan Lembaga, Gudep, PIN & Pengumuman */}
       {activeSection === 'lembaga' && (
-        <form
-          onSubmit={handleSaveLembaga}
-          className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-4 sm:p-5 space-y-4"
-        >
-          <div>
-            <h2 className="font-display text-base sm:text-lg font-bold text-cokelat dark:text-[#F5EFE8]">
-              Identitas Lembaga & PIN Akses Pramuka Khusus
-            </h2>
-            <p className="text-xs text-cokelat/75 dark:text-[#B8A39B] mt-0.5">
-              Siswa menggunakan PIN di bawah ini pada menu Sidebar atau Profil untuk membuka tampilan khusus lembaga.
-            </p>
+        <div className="space-y-4">
+          <div className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-4 sm:p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-display text-sm sm:text-base font-bold text-cokelat dark:text-[#F5EFE8]">
+                  Daftar Gugus Depan / Kelompok Pramuka Khusus ({institutions.length})
+                </h2>
+                <p className="text-xs text-cokelat/70 dark:text-[#B8A39B]">
+                  Pilih kelompok untuk mengubah PIN atau buat kelompok baru agar anggota masuk ke ruang gugus depannya masing-masing.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowNewInstForm((v) => !v)}
+                className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-hijau text-krem text-xs font-semibold"
+              >
+                {showNewInstForm ? 'Tutup Form' : '+ Tambah Gugus Depan'}
+              </button>
+            </div>
+
+            {showNewInstForm && (
+              <form
+                onSubmit={handleCreateInstitutionSubmit}
+                className="rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/35 dark:border-[#3E2D26] p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5"
+              >
+                <input
+                  type="text"
+                  value={newInstName}
+                  onChange={(e) => setNewInstName(e.target.value)}
+                  placeholder="Nama Pramuka Khusus (cth: Pramuka Garuda 05.019)"
+                  className="min-h-[40px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#241B18] border border-khaki/35 dark:border-[#3E2D26] text-xs sm:text-sm"
+                  required
+                />
+                <input
+                  type="text"
+                  value={newInstPin}
+                  onChange={(e) => setNewInstPin(e.target.value)}
+                  placeholder="Pin Akses (cth: 05019)"
+                  className="min-h-[40px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#241B18] border border-khaki/35 dark:border-[#3E2D26] text-xs sm:text-sm font-mono"
+                  required
+                />
+                <input
+                  type="text"
+                  value={newInstGudep}
+                  onChange={(e) => setNewInstGudep(e.target.value)}
+                  placeholder="Nama Pangkalan / Sekolah"
+                  className="min-h-[40px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#241B18] border border-khaki/35 dark:border-[#3E2D26] text-xs sm:text-sm"
+                />
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={newInstNomor}
+                    onChange={(e) => setNewInstNomor(e.target.value)}
+                    placeholder="No. Gudep"
+                    className="w-1/2 min-h-[40px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#241B18] border border-khaki/35 dark:border-[#3E2D26] text-xs sm:text-sm font-mono"
+                  />
+                  <input
+                    type="text"
+                    value={newInstKota}
+                    onChange={(e) => setNewInstKota(e.target.value)}
+                    placeholder="Kota"
+                    className="w-1/2 min-h-[40px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#241B18] border border-khaki/35 dark:border-[#3E2D26] text-xs sm:text-sm"
+                  />
+                </div>
+                <div className="sm:col-span-2 flex justify-end">
+                  <button
+                    type="submit"
+                    className="min-h-[40px] px-4 py-1.5 rounded-xl bg-cokelat text-krem dark:bg-[#E8C597] dark:text-[#241712] text-xs font-semibold"
+                  >
+                    Simpan Gugus Depan Baru
+                  </button>
+                </div>
+              </form>
+            )}
+
+            <div className="flex flex-wrap gap-2">
+              {institutions.map((inst) => {
+                const selected = inst.id === institution.id;
+                return (
+                  <button
+                    key={inst.id}
+                    type="button"
+                    onClick={() => onChangeManagedScope(inst.id)}
+                    className={`px-3 py-2 rounded-xl border text-left text-xs transition-colors ${
+                      selected
+                        ? 'bg-cokelat text-krem border-cokelat dark:bg-[#E8C597] dark:text-[#241712]'
+                        : 'bg-krem dark:bg-[#1B1310] border-khaki/35 dark:border-[#3E2D26] text-cokelat dark:text-[#F5EFE8]'
+                    }`}
+                  >
+                    <p className="font-bold">{inst.namaPramukaKhusus}</p>
+                    <p className="text-[11px] opacity-80 font-mono">
+                      Gudep {inst.nomorGudep} · PIN: {inst.pinAkses}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
           </div>
+
+          <form
+            onSubmit={handleSaveLembaga}
+            className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-4 sm:p-5 space-y-4"
+          >
+            <div>
+              <h2 className="font-display text-base sm:text-lg font-bold text-cokelat dark:text-[#F5EFE8]">
+                Identitas Lembaga & PIN Akses · {institution.namaPramukaKhusus}
+              </h2>
+              <p className="text-xs text-cokelat/75 dark:text-[#B8A39B] mt-0.5">
+                Anggota memasukkan Nama Pramuka Khusus dan PIN Akses di bawah ini untuk masuk khusus ke kelompok ini.
+              </p>
+            </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div className="sm:col-span-2">
@@ -1090,6 +1285,7 @@ export function AdminDashboardPage({
             </button>
           </div>
         </form>
+        </div>
       )}
     </div>
   );

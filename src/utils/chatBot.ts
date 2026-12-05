@@ -203,7 +203,8 @@ export function createInitialPembinaChatMessages(
   const now = Date.now();
   return [
     {
-      id: 'chat-welcome-1',
+      id: `chat-welcome-${institution.id}`,
+      institutionId: institution.id,
       sender: 'bot',
       senderLabel: 'Asisten Pramuka',
       kind: 'text',
@@ -215,7 +216,8 @@ export function createInitialPembinaChatMessages(
       expiresAt: createSevenDayExpiryIso(now),
     },
     {
-      id: 'chat-notice-expiry-sample',
+      id: `chat-notice-${institution.id}`,
+      institutionId: institution.id,
       sender: 'pembina',
       senderLabel: `Pembina ${institution.nomorGudep}`,
       kind: 'text',

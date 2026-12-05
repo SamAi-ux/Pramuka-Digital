@@ -139,13 +139,29 @@ export const INITIAL_MATERI_FOLDERS: MateriFolder[] = [
     id: 'folder-dasar',
     name: 'Dasar Kepramukaan',
     description: 'Tri Satya, Dasa Darma, dan seragam pasukan',
+    institutionId: null,
     createdAt: '2026-11-15T08:00:00.000Z',
   },
   {
     id: 'folder-teknis',
     name: 'Keterampilan, Sandi & P3K',
     description: 'Simpul, sandi Morse, pertolongan pertama, dan navigasi',
+    institutionId: null,
     createdAt: '2026-11-18T08:00:00.000Z',
+  },
+  {
+    id: 'folder-inst-rajawali',
+    name: 'Modul Pasukan Rajawali 04.012',
+    description: 'Materi khusus internal Gudep SMPN 1 Nusantara',
+    institutionId: 'inst-rajawali-04012',
+    createdAt: '2026-12-01T08:00:00.000Z',
+  },
+  {
+    id: 'folder-inst-elang',
+    name: 'Modul Ambalan Elang 07.021',
+    description: 'Materi khusus internal Gudep SMAN 3 Harapan',
+    institutionId: 'inst-elang-07021',
+    createdAt: '2026-12-01T08:00:00.000Z',
   },
 ];
 
@@ -417,12 +433,13 @@ export const NATIONAL_SCOUT_NEWS_URL =
   'https://www.google.com/search?q=Berita+Pramuka+Nasional+Terkini';
 
 export const INITIAL_INSTITUTION_CONFIG: InstitutionConfig = {
+  id: 'inst-rajawali-04012',
   namaPramukaKhusus: 'Pramuka Rajawali 04.012',
   namaGudep: 'SMPN 1 Nusantara',
   nomorGudep: '04.012',
   kota: 'Kota Bogor',
   pinAkses: '04012',
-  pengumumanJudul: 'Pengumuman Khusus Pembina',
+  pengumumanJudul: 'Pengumuman Khusus Pembina Rajawali',
   pengumumanIsi:
     'Bawa peralatan P3K, tali pramuka 5 meter, dan buku SKU untuk latihan rutin hari Sabtu pukul 14.30 WIB.',
   pengumumanExpiresAt: createFutureIsoTimestamp(24),
@@ -440,7 +457,7 @@ export const INITIAL_INSTITUTION_CONFIG: InstitutionConfig = {
         'Pemimpin Regu melaporkan kesiapan anggota kepada Pembina Damping sebelum latihan.',
       ],
       sourceType: 'manual',
-      folderId: 'folder-dasar',
+      folderId: 'folder-inst-rajawali',
       isPublished: true,
       createdAt: '2026-12-01T08:00:00.000Z',
       completed: false,
@@ -458,7 +475,7 @@ export const INITIAL_INSTITUTION_CONFIG: InstitutionConfig = {
         'Uji kekokohan tiang sebelum mengibarkan bendera regu.',
       ],
       sourceType: 'manual',
-      folderId: 'folder-teknis',
+      folderId: 'folder-inst-rajawali',
       isPublished: true,
       createdAt: '2026-12-02T08:00:00.000Z',
       completed: false,
@@ -489,7 +506,7 @@ export const INITIAL_INSTITUTION_CONFIG: InstitutionConfig = {
   labTasks: [
     {
       id: 'inst-lab-1',
-      title: 'Tugas Lembaga: Dekode Sandi AN Pesan Pembina',
+      title: 'Tugas Rajawali: Dekode Sandi AN Pesan Pembina',
       tool: 'sandi',
       instruction:
         'Gunakan alat Sandi Geser (geser 13) untuk memecahkan pesan "ENWNJNYV FVNC" dari Pembina.',
@@ -498,7 +515,7 @@ export const INITIAL_INSTITUTION_CONFIG: InstitutionConfig = {
     },
     {
       id: 'inst-lab-2',
-      title: 'Tugas Lembaga: Peraga Semaphore Kata "RAJAWALI"',
+      title: 'Tugas Rajawali: Peraga Semaphore Kata "RAJAWALI"',
       tool: 'semaphore',
       instruction:
         'Ketik kata RAJAWALI pada alat Semaphore dan putar animasi huruf satu per satu.',
@@ -507,6 +524,82 @@ export const INITIAL_INSTITUTION_CONFIG: InstitutionConfig = {
     },
   ],
 };
+
+export const INITIAL_INSTITUTIONS: InstitutionConfig[] = [
+  INITIAL_INSTITUTION_CONFIG,
+  {
+    id: 'inst-elang-07021',
+    namaPramukaKhusus: 'Pramuka Elang 07.021',
+    namaGudep: 'SMAN 3 Harapan',
+    nomorGudep: '07.021',
+    kota: 'Kota Bandung',
+    pinAkses: '07021',
+    pengumumanJudul: 'Instruksi Ambalan Elang 07.021',
+    pengumumanIsi:
+      'Persiapkan perlengkapan navigasi kompas dan laporan giat bakti untuk musyawarah Ambalan hari Minggu.',
+    pengumumanExpiresAt: createFutureIsoTimestamp(24),
+    materi: [
+      {
+        id: 'inst-elang-mat-1',
+        title: 'Adat & Sandi Ambalan Elang SMAN 3 Harapan',
+        category: 'Kepramukaan',
+        duration: '9 menit baca',
+        summary:
+          'Tata adat Dewan Ambalan, tradisi renungan api unggun, dan tata kelola sangga Penegak 07.021.',
+        points: [
+          'Sangga terdiri atas Sangga Perintis, Penegas, Pencoba, Pendobrak, dan Pelaksana.',
+          'Pemangku Adat menjaga jalannya musyawarah serta tradisi pembukaan latihan.',
+          'Setiap anggota wajib mencatat log kegiatan bakti masyarakat di buku log sangga.',
+        ],
+        sourceType: 'manual',
+        folderId: 'folder-inst-elang',
+        isPublished: true,
+        createdAt: '2026-12-03T08:00:00.000Z',
+        completed: false,
+      },
+      {
+        id: 'inst-elang-mat-2',
+        title: 'Navigasi Gunung Hutan & Peta Kontur Ambalan Elang',
+        category: 'Kesehatan & Survival',
+        duration: '14 menit baca',
+        summary:
+          'Teknik membaca garis kontur, resection dua titik puncak, serta manajemen perbekalan pendakian.',
+        points: [
+          'Garis kontur rapat menandakan lereng terjal; kontur renggang berarti landai.',
+          'Gunakan dua titik acuan berbeda minimal bersudut 30 derajat untuk resection akurat.',
+        ],
+        sourceType: 'manual',
+        folderId: 'folder-inst-elang',
+        isPublished: true,
+        createdAt: '2026-12-04T08:00:00.000Z',
+        completed: false,
+      },
+    ],
+    kegiatan: [
+      {
+        id: 'inst-elang-keg-1',
+        title: 'Pengembaraan & Navigasi Darat Ambalan Elang 07.021',
+        date: 'Minggu, 13 Des 2026',
+        time: '06.30 – 16.00 WIB',
+        location: 'Hutan Raya Juanda, Bandung',
+        category: 'Pelatihan Teknis',
+        status: 'Wajib',
+        joined: false,
+      },
+    ],
+    labTasks: [
+      {
+        id: 'inst-elang-lab-1',
+        title: 'Tugas Elang: Bidik Kompas Resection 120°',
+        tool: 'kompas',
+        instruction:
+          'Set kompas pada sudut 120 derajat dan tentukan back azimuth untuk jalur kembali.',
+        points: 30,
+        completed: false,
+      },
+    ],
+  },
+];
 
 export const MORSE_DICT: Record<string, string> = {
   A: '.-',
