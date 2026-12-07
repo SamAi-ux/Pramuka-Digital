@@ -8,7 +8,11 @@ import {
   TINGKATAN_OPTIONS,
 } from '../data/initialData';
 import { AuthSession, LoginMethod, TingkatanKey, UserProfile } from '../types/scout';
-import { signInWithGoogleFirebase } from '../utils/cloudSync';
+import {
+  getShareableBrowserLoginUrl,
+  isEmbeddedWebView,
+  signInWithGoogleFirebase,
+} from '../utils/cloudSync';
 
 interface LoginPageProps {
   initialSession: AuthSession;
@@ -40,6 +44,8 @@ export function LoginPage({
   const [manualEmail, setManualEmail] = useState(initialUser.email || '');
   const [manualPassword, setManualPassword] = useState('');
   const [loginError, setLoginError] = useState('');
+  const [copiedWebUrl, setCopiedWebUrl] = useState(false);
+  const inWebView = isEmbeddedWebView();
 
   // Step 2: Formulir Pengisian Data Diri
   const [tingkatan, setTingkatan] = useState<TingkatanKey>(initialUser.tingkatan);
@@ -74,15 +80,38 @@ export function LoginPage({
       setStep('biodata');
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
-      if (msg.includes('popup-closed-by-user')) {
-        setLoginError('Login Google dibatalkan. Silakan coba lagi atau gunakan Login Manual.');
+      if (msg.includes('WEBVIEW_AUTH_UNSUPPORTED')) {
+        setLoginError(
+          'Login Google tidak didukung langsung di dalam WebView APK. Gunakan Login Manual di bawah, atau salin link aplikasi dan buka melalui browser Chrome.'
+        );
       } else if (msg.includes('popup-blocked')) {
-        setLoginError('Pop-up login diblokir oleh browser HP. Izinkan pop-up atau gunakan Login Manual di bawah.');
+        setLoginError(
+          'Pop-up login diblokir oleh browser. Izinkan pop-up untuk situs ini lalu ketuk Masuk dengan Google lagi, atau gunakan Login Manual di bawah.'
+        );
+      } else if (msg.includes('unauthorized-domain')) {
+        setLoginError(
+          'Domain aplikasi belum terdaftar di Firebase Auth untuk Login Google. Buka versi web resmi di Chrome atau gunakan Login Manual di bawah.'
+        );
+      } else if (msg.includes('popup-closed-by-user')) {
+        setLoginError('Login Google dibatalkan. Silakan coba lagi atau gunakan Login Manual.');
       } else {
         setLoginError('Gagal terhubung ke Google Sign-In. Periksa koneksi internet atau gunakan Login Manual di bawah.');
       }
     } finally {
       setIsGoogleLoading(false);
+    }
+  };
+
+  const handleCopyBrowserUrl = async () => {
+    const url = getShareableBrowserLoginUrl();
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      }
+      setCopiedWebUrl(true);
+      window.setTimeout(() => setCopiedWebUrl(false), 2500);
+    } catch {
+      setLoginError(`Salin alamat ini lalu buka di Chrome: ${url}`);
     }
   };
 
@@ -203,27 +232,42 @@ export function LoginPage({
         {step === 'login' ? (
           <div className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-5 space-y-5">
             {/* Metode 1: Login Google (Firebase Auth) */}
-            <div className="space-y-2">
-              <button
-                type="button"
-                disabled={isGoogleLoading}
-                onClick={handleFirebaseGoogleLogin}
-                className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] hover:border-cokelat/50 text-cokelat dark:text-[#F5EFE8] font-semibold text-sm flex items-center justify-center gap-2.5 transition-colors disabled:opacity-60"
-              >
-                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                  <path
-                    fill="#EA4335"
-                    d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.8-5.4 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.3 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z"
-                  />
-                </svg>
-                <span>
-                  {isGoogleLoading ? 'Menghubungkan ke Google...' : 'Masuk dengan Google'}
-                </span>
-              </button>
-              <p className="text-[11px] text-center text-cokelat/65 dark:text-[#B8A39B]">
-                Disarankan untuk sinkronisasi otomatis akun dan grup Pramuka Khusus di semua perangkat
-              </p>
-            </div>
+            {inWebView ? (
+              <div className="rounded-xl bg-amber-500/12 border border-amber-500/30 p-3 text-xs text-amber-950 dark:text-amber-200 space-y-2">
+                <p className="leading-relaxed">
+                  Mode APK/WebView terdeteksi: gunakan <strong>Login Manual</strong> di bawah untuk langsung masuk di APK, atau salin link web untuk login Google melalui browser Chrome.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyBrowserUrl()}
+                  className="min-h-[36px] px-3 py-1.5 rounded-lg bg-white dark:bg-[#241B18] border border-amber-500/40 font-semibold text-cokelat dark:text-[#F5EFE8]"
+                >
+                  {copiedWebUrl ? 'Link Chrome Tersalin' : 'Salin Link Web (Chrome)'}
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  disabled={isGoogleLoading}
+                  onClick={handleFirebaseGoogleLogin}
+                  className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] hover:border-cokelat/50 text-cokelat dark:text-[#F5EFE8] font-semibold text-sm flex items-center justify-center gap-2.5 transition-colors disabled:opacity-60"
+                >
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      fill="#EA4335"
+                      d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.8-5.4 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.3 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z"
+                    />
+                  </svg>
+                  <span>
+                    {isGoogleLoading ? 'Menghubungkan ke Google...' : 'Masuk dengan Google'}
+                  </span>
+                </button>
+                <p className="text-[11px] text-center text-cokelat/65 dark:text-[#B8A39B]">
+                  Disarankan untuk sinkronisasi otomatis akun dan grup Pramuka Khusus di semua perangkat
+                </p>
+              </div>
+            )}
 
             <div className="flex items-center gap-3 text-xs text-cokelat/60">
               <span className="h-px flex-1 bg-khaki/30" />

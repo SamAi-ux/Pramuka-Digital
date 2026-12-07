@@ -60,7 +60,7 @@
     },
     "SpecialGroup": {
       "title": "SpecialGroup",
-      "description": "Lingkungan Pramuka Khusus per Gugus Depan atau kelompok binaan yang dikelola Pembina.",
+      "description": "Lingkungan komunitas Pramuka Khusus yang dikelola Pembina dan terbuka lintas sekolah, wilayah, dan akun Gmail.",
       "type": "object",
       "properties": {
         "id": {
@@ -94,11 +94,24 @@
           "type": "string",
           "maxLength": 120
         },
+        "namaPembina": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "catatanPembina": {
+          "type": "string",
+          "maxLength": 400
+        },
         "pinAkses": {
           "type": "string",
           "maxLength": 64
         },
         "passHash": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "nameHash": {
           "type": "string",
           "maxLength": 64,
           "pattern": "^[a-f0-9]{64}$"
@@ -162,7 +175,7 @@
     },
     "SpecialAccessPass": {
       "title": "SpecialAccessPass",
-      "description": "Dokumen akses berkemampuan khusus (kunci SHA-256 dari Nama Pramuka Khusus + Sandi) untuk verifikasi lintas perangkat dan wilayah.",
+      "description": "Dokumen akses berkemampuan khusus (kunci SHA-256 dari Nama Pramuka Khusus + PIN) untuk verifikasi dan sinkronisasi konten lintas perangkat.",
       "type": "object",
       "properties": {
         "groupId": {
@@ -190,6 +203,14 @@
         "kota": {
           "type": "string",
           "maxLength": 120
+        },
+        "namaPembina": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "catatanPembina": {
+          "type": "string",
+          "maxLength": 400
         },
         "pengumumanJudul": {
           "type": "string",
@@ -245,6 +266,40 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "SpecialNameIndex": {
+      "title": "SpecialNameIndex",
+      "description": "Indeks hash nama komunitas (tanpa PIN dan tanpa konten) untuk membedakan error 'Nama tidak ditemukan' vs 'PIN salah'.",
+      "type": "object",
+      "properties": {
+        "groupId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "namaPramukaKhusus": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "accessExpiresAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["groupId", "ownerUid", "namaPramukaKhusus", "createdAt", "updatedAt"]
     },
     "GroupMember": {
       "title": "GroupMember",
@@ -358,7 +413,11 @@
     },
     "/special_passes/{passHash}": {
       "schema": { "$ref": "#/entities/SpecialAccessPass" },
-      "description": "Kunci akses SHA-256 (Nama + Sandi) agar user dari perangkat dan wilayah mana pun dapat mengakses Pramuka Khusus yang valid."
+      "description": "Kunci akses SHA-256 (Nama + PIN) agar user dari perangkat dan wilayah mana pun dapat mengakses Pramuka Khusus yang valid."
+    },
+    "/special_name_index/{nameHash}": {
+      "schema": { "$ref": "#/entities/SpecialNameIndex" },
+      "description": "Indeks hash nama komunitas untuk validasi apakah nama komunitas terdaftar saat PIN salah."
     }
   }
 }

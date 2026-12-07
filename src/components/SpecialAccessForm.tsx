@@ -86,7 +86,7 @@ export function SpecialAccessForm({
           htmlFor={pinId}
           className="block text-xs font-semibold text-[#4E342E] dark:text-[#F5EFE8] mb-1.5"
         >
-          Pin Akses / Sandi
+          PIN Akses
         </label>
         <div className="relative flex items-center">
           <input
@@ -98,7 +98,7 @@ export function SpecialAccessForm({
               setPinAkses(e.target.value);
               if (feedback) setFeedback(null);
             }}
-            placeholder="Masukkan Pin Akses / Sandi"
+            placeholder="Masukkan PIN dari Pembina"
             autoComplete="off"
             className="w-full min-h-[44px] pl-3.5 pr-10 py-2 rounded-xl bg-[#FAF8F5] dark:bg-[#1A1310] border border-[#A1887F]/40 dark:border-[#4A372F] text-sm font-mono text-[#4E342E] dark:text-[#F5EFE8] focus:outline-none focus:border-[#C62828]"
             required
@@ -106,14 +106,14 @@ export function SpecialAccessForm({
           <button
             type="button"
             onClick={() => setShowPin((v) => !v)}
-            aria-label={showPin ? 'Sembunyikan Pin Akses' : 'Tampilkan Pin Akses'}
+            aria-label={showPin ? 'Sembunyikan PIN' : 'Tampilkan PIN'}
             className="absolute right-2 min-h-[34px] min-w-[34px] rounded-lg text-[#4E342E]/65 dark:text-[#B8A39B] hover:text-[#4E342E] dark:hover:text-[#F5EFE8] flex items-center justify-center"
           >
             {showPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
           </button>
         </div>
         <p className="mt-1 text-[11px] text-[#4E342E]/65 dark:text-[#B8A39B]">
-          Terbuka untuk seluruh anggota terdaftar dari lembaga maupun wilayah mana saja selama Nama &amp; Sandi benar.
+          Terbuka untuk seluruh anggota terdaftar dari Gmail, sekolah, maupun wilayah mana saja selama Nama &amp; PIN benar.
         </p>
       </div>
 
@@ -123,7 +123,7 @@ export function SpecialAccessForm({
           className={`rounded-xl px-3 py-2 text-xs font-medium leading-relaxed border ${
             feedback.status === 'active'
               ? 'bg-[#2E7D32]/12 border-[#2E7D32]/30 text-[#2E7D32] dark:text-[#81C784]'
-              : feedback.status === 'expired'
+              : feedback.status === 'expired' || feedback.errorCode === 'network'
               ? 'bg-amber-500/12 border-amber-500/35 text-amber-900 dark:text-amber-200'
               : 'bg-[#C62828]/10 border-[#C62828]/30 text-[#C62828] dark:text-[#FCA5A5]'
           }`}

@@ -187,10 +187,13 @@ export interface InstitutionConfig {
   id: string;
   ownerUid?: string;
   passHash?: string;
+  nameHash?: string;
   namaPramukaKhusus: string;
   namaGudep: string;
   nomorGudep: string;
   kota: string;
+  namaPembina?: string;
+  catatanPembina?: string;
   pinAkses: string;
   pengumumanJudul: string;
   pengumumanIsi: string;
@@ -204,6 +207,7 @@ export interface InstitutionConfig {
 export interface AccessActivationResult {
   ok: boolean;
   status: 'active' | 'expired' | 'invalid';
+  errorCode?: 'not_found' | 'wrong_pin' | 'expired' | 'network';
   message?: string;
   institutionName?: string;
 }

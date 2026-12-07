@@ -85,9 +85,10 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'id', 'ownerUid', 'ownerEmail', 'namaPramukaKhusus', 'namaGudep',
-          'nomorGudep', 'kota', 'pinAkses', 'passHash', 'pengumumanJudul',
-          'pengumumanIsi', 'pengumumanExpiresAt', 'accessExpiresAt',
-          'materi', 'kegiatan', 'labTasks', 'folders', 'createdAt', 'updatedAt'
+          'nomorGudep', 'kota', 'namaPembina', 'catatanPembina', 'pinAkses',
+          'passHash', 'nameHash', 'pengumumanJudul', 'pengumumanIsi',
+          'pengumumanExpiresAt', 'accessExpiresAt', 'materi', 'kegiatan',
+          'labTasks', 'folders', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.id) &&
         isValidId(data.ownerUid) &&
@@ -96,8 +97,11 @@ service cloud.firestore {
         data.namaGudep is string && data.namaGudep.size() >= 1 && data.namaGudep.size() <= 160 &&
         data.nomorGudep is string && data.nomorGudep.size() >= 1 && data.nomorGudep.size() <= 40 &&
         data.kota is string && data.kota.size() >= 1 && data.kota.size() <= 120 &&
+        (!('namaPembina' in data) || (data.namaPembina is string && data.namaPembina.size() <= 120)) &&
+        (!('catatanPembina' in data) || (data.catatanPembina is string && data.catatanPembina.size() <= 400)) &&
         data.pinAkses is string && data.pinAkses.size() >= 1 && data.pinAkses.size() <= 64 &&
         isValidSha256Id(data.passHash) &&
+        (!('nameHash' in data) || isValidSha256Id(data.nameHash)) &&
         data.pengumumanJudul is string && data.pengumumanJudul.size() <= 200 &&
         data.pengumumanIsi is string && data.pengumumanIsi.size() <= 2000 &&
         data.pengumumanExpiresAt is string && data.pengumumanExpiresAt.size() <= 40 &&
@@ -122,9 +126,9 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'groupId', 'ownerUid', 'namaPramukaKhusus', 'namaGudep', 'nomorGudep',
-          'kota', 'pengumumanJudul', 'pengumumanIsi', 'pengumumanExpiresAt',
-          'accessExpiresAt', 'materi', 'kegiatan', 'labTasks', 'folders',
-          'createdAt', 'updatedAt'
+          'kota', 'namaPembina', 'catatanPembina', 'pengumumanJudul',
+          'pengumumanIsi', 'pengumumanExpiresAt', 'accessExpiresAt',
+          'materi', 'kegiatan', 'labTasks', 'folders', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.groupId) &&
         isValidId(data.ownerUid) &&
@@ -132,6 +136,8 @@ service cloud.firestore {
         data.namaGudep is string && data.namaGudep.size() >= 1 && data.namaGudep.size() <= 160 &&
         data.nomorGudep is string && data.nomorGudep.size() >= 1 && data.nomorGudep.size() <= 40 &&
         data.kota is string && data.kota.size() >= 1 && data.kota.size() <= 120 &&
+        (!('namaPembina' in data) || (data.namaPembina is string && data.namaPembina.size() <= 120)) &&
+        (!('catatanPembina' in data) || (data.catatanPembina is string && data.catatanPembina.size() <= 400)) &&
         data.pengumumanJudul is string && data.pengumumanJudul.size() <= 200 &&
         data.pengumumanIsi is string && data.pengumumanIsi.size() <= 2000 &&
         data.pengumumanExpiresAt is string && data.pengumumanExpiresAt.size() <= 40 &&
@@ -144,6 +150,17 @@ service cloud.firestore {
         (data.labTasks.size() == 0 || data.labTasks[0] is map) &&
         data.folders is list && data.folders.size() <= 50 &&
         (data.folders.size() == 0 || data.folders[0] is map) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSpecialNameIndex(data) {
+      return data.keys().hasAll(['groupId', 'ownerUid', 'namaPramukaKhusus', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['groupId', 'ownerUid', 'namaPramukaKhusus', 'accessExpiresAt', 'createdAt', 'updatedAt']) &&
+        isValidId(data.groupId) &&
+        isValidId(data.ownerUid) &&
+        data.namaPramukaKhusus is string && data.namaPramukaKhusus.size() >= 1 && data.namaPramukaKhusus.size() <= 160 &&
+        (!('accessExpiresAt' in data) || (data.accessExpiresAt is string && data.accessExpiresAt.size() <= 40)) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -243,9 +260,9 @@ service cloud.firestore {
         )) &&
         incoming().diff(existing()).affectedKeys().hasOnly([
           'ownerEmail', 'namaPramukaKhusus', 'namaGudep', 'nomorGudep', 'kota',
-          'pinAkses', 'passHash', 'pengumumanJudul', 'pengumumanIsi',
-          'pengumumanExpiresAt', 'accessExpiresAt', 'materi', 'kegiatan',
-          'labTasks', 'folders', 'updatedAt'
+          'namaPembina', 'catatanPembina', 'pinAkses', 'passHash', 'nameHash',
+          'pengumumanJudul', 'pengumumanIsi', 'pengumumanExpiresAt',
+          'accessExpiresAt', 'materi', 'kegiatan', 'labTasks', 'folders', 'updatedAt'
         ]);
       allow delete: if isEmailVerified() && isValidId(groupId) && (
         isAdmin() || existing().ownerUid == request.auth.uid
@@ -301,7 +318,7 @@ service cloud.firestore {
     }
 
     match /special_passes/{passHash} {
-      // Capability-gated single-doc lookup: only someone holding exact Nama Pramuka Khusus + Sandi
+      // Capability-gated single-doc lookup: only someone holding exact Nama Pramuka Khusus + PIN
       // knows the 64-hex SHA-256 passHash. Listing is completely disabled.
       allow get: if isValidSha256Id(passHash);
       allow list: if false;
@@ -322,10 +339,38 @@ service cloud.firestore {
         )) &&
         incoming().diff(existing()).affectedKeys().hasOnly([
           'namaPramukaKhusus', 'namaGudep', 'nomorGudep', 'kota',
-          'pengumumanJudul', 'pengumumanIsi', 'pengumumanExpiresAt',
-          'accessExpiresAt', 'materi', 'kegiatan', 'labTasks', 'folders', 'updatedAt'
+          'namaPembina', 'catatanPembina', 'pengumumanJudul', 'pengumumanIsi',
+          'pengumumanExpiresAt', 'accessExpiresAt', 'materi', 'kegiatan',
+          'labTasks', 'folders', 'updatedAt'
         ]);
       allow delete: if isEmailVerified() && isValidSha256Id(passHash) && (
+        isAdmin() || existing().ownerUid == request.auth.uid
+      );
+    }
+
+    match /special_name_index/{nameHash} {
+      // Single-doc name hash check (tanpa PIN/konten) untuk membedakan 'Nama tidak ditemukan' vs 'PIN salah'.
+      allow get: if isValidSha256Id(nameHash);
+      allow list: if false;
+      allow create: if isEmailVerified() && isValidSha256Id(nameHash) &&
+        isValidSpecialNameIndex(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || incoming().ownerUid == request.auth.uid) &&
+        existsAfter(/databases/$(database)/documents/special_groups/$(incoming().groupId));
+      allow update: if isEmailVerified() && isValidSha256Id(nameHash) &&
+        isValidSpecialNameIndex(incoming()) &&
+        incoming().groupId == existing().groupId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (
+          existing().ownerUid == request.auth.uid &&
+          incoming().ownerUid == existing().ownerUid
+        )) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'namaPramukaKhusus', 'accessExpiresAt', 'updatedAt'
+        ]);
+      allow delete: if isEmailVerified() && isValidSha256Id(nameHash) && (
         isAdmin() || existing().ownerUid == request.auth.uid
       );
     }

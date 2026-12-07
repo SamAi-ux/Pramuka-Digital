@@ -1,4 +1,8 @@
-import { signInWithPopup, signOut, User as FirebaseUser } from 'firebase/auth';
+import {
+  signInWithPopup,
+  signOut,
+  User as FirebaseUser,
+} from 'firebase/auth';
 import {
   collection,
   doc,
@@ -29,9 +33,32 @@ import {
   MateriItem,
   UserProfile,
 } from '../types/scout';
-import { computePassHash, normalizePinAkses } from './institutionAuth';
+import {
+  computeNameHash,
+  computePassHash,
+  normalizePinAkses,
+} from './institutionAuth';
 
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'arifwir6@gmail.com';
+const CLOUD_TIMEOUT_MS = 8500;
+
+function withTimeout<T>(promise: Promise<T>, ms = CLOUD_TIMEOUT_MS): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = globalThis.setTimeout(() => {
+      reject(new Error('CLOUD_TIMEOUT'));
+    }, ms);
+    promise.then(
+      (val) => {
+        globalThis.clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        globalThis.clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
 
 function stripUndefinedDeep<T>(value: T): T {
   if (Array.isArray(value)) {
@@ -52,8 +79,8 @@ function stripUndefinedDeep<T>(value: T): T {
 }
 
 function sanitizeMateriList(list: MateriItem[]): MateriItem[] {
-  return list.slice(0, 100).map((item) => {
-    const cleaned = stripUndefinedDeep({
+  return list.slice(0, 100).map((item) =>
+    stripUndefinedDeep({
       ...item,
       contentHtml: item.contentHtml ? item.contentHtml.slice(0, 60000) : undefined,
       fileMeta: item.fileMeta
@@ -64,9 +91,8 @@ function sanitizeMateriList(list: MateriItem[]): MateriItem[] {
               : undefined,
           }
         : undefined,
-    });
-    return cleaned;
-  });
+    })
+  );
 }
 
 function sanitizeKegiatanList(list: KegiatanItem[]): KegiatanItem[] {
@@ -91,7 +117,60 @@ function sanitizeFolders(list: MateriFolder[]): MateriFolder[] {
   return list.slice(0, 50).map((f) => stripUndefinedDeep(f));
 }
 
+export const SHARED_WEB_APP_URL =
+  'https://ais-pre-s7isppkrevr2dtkuh73mpz-996375616773.asia-southeast1.run.app';
+
+export function isEmbeddedWebView(): boolean {
+  if (typeof navigator === 'undefined' || typeof window === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  const isAndroid = /\bAndroid\b/i.test(ua);
+  const isAndroidWv =
+    /; wv\)/i.test(ua) ||
+    /\bWebView\b/i.test(ua) ||
+    (isAndroid && /\bVersion\/\d/i.test(ua));
+
+  const win = window as {
+    Capacitor?: { isNativePlatform?: () => boolean };
+    cordova?: unknown;
+    ReactNativeWebView?: unknown;
+    Android?: unknown;
+    chrome?: unknown;
+  };
+
+  const isNativeBridge =
+    Boolean(win.Capacitor?.isNativePlatform?.()) ||
+    Boolean(win.cordova) ||
+    Boolean(win.ReactNativeWebView) ||
+    Boolean(win.Android);
+
+  const isAppOrigin =
+    window.location.protocol === 'capacitor:' ||
+    window.location.protocol === 'file:' ||
+    (window.location.hostname === 'localhost' && isAndroid && window.location.port === '') ||
+    (typeof document !== 'undefined' && document.referrer.startsWith('android-app://'));
+
+  // Android WebView (termasuk wrapper APK yang menyamarkan User-Agent Chrome) tidak memiliki objek window.chrome
+  const isSpoofedAndroidWebView =
+    isAndroid &&
+    !/Firefox|FxiOS|SamsungBrowser|EdgA|Edg\/|OPR\//i.test(ua) &&
+    typeof win.chrome === 'undefined';
+
+  return isAndroidWv || isNativeBridge || isAppOrigin || isSpoofedAndroidWebView;
+}
+
+export function getShareableBrowserLoginUrl(): string {
+  if (typeof window === 'undefined') return SHARED_WEB_APP_URL;
+  const { protocol, hostname, origin } = window.location;
+  if (protocol === 'https:' && hostname && hostname !== 'localhost') {
+    return origin;
+  }
+  return SHARED_WEB_APP_URL;
+}
+
 export async function signInWithGoogleFirebase(): Promise<FirebaseUser> {
+  if (isEmbeddedWebView()) {
+    throw new Error('WEBVIEW_AUTH_UNSUPPORTED');
+  }
   const credential = await signInWithPopup(auth, googleProvider);
   return credential.user;
 }
@@ -134,15 +213,21 @@ export async function syncSpecialGroupToCloud(
   group: InstitutionConfig,
   foldersForGroup: MateriFolder[],
   fbUser: FirebaseUser,
-  previousPassHash?: string
-): Promise<string> {
+  previousPassHash?: string,
+  previousNameHash?: string
+): Promise<{ passHash: string; nameHash: string }> {
   const nextPassHash = computePassHash(group.namaPramukaKhusus, group.pinAkses);
+  const nextNameHash = computeNameHash(group.namaPramukaKhusus);
   const groupPath = `special_groups/${group.id}`;
   try {
     const groupRef = doc(db, 'special_groups', group.id);
     const passRef = doc(db, 'special_passes', nextPassHash);
-    const existingGroupSnap = await getDoc(groupRef);
-    const existingPassSnap = await getDoc(passRef);
+    const nameRef = doc(db, 'special_name_index', nextNameHash);
+    const [existingGroupSnap, existingPassSnap, existingNameSnap] = await Promise.all([
+      getDoc(groupRef),
+      getDoc(passRef),
+      getDoc(nameRef),
+    ]);
 
     const ownerUid = existingGroupSnap.exists()
       ? (existingGroupSnap.data().ownerUid as string) || fbUser.uid
@@ -152,6 +237,9 @@ export async function syncSpecialGroupToCloud(
       : serverTimestamp();
     const passCreatedAtVal = existingPassSnap.exists()
       ? existingPassSnap.data().createdAt || serverTimestamp()
+      : serverTimestamp();
+    const nameCreatedAtVal = existingNameSnap.exists()
+      ? existingNameSnap.data().createdAt || serverTimestamp()
       : serverTimestamp();
 
     const safeMateri = sanitizeMateriList(group.materi || []);
@@ -168,11 +256,16 @@ export async function syncSpecialGroupToCloud(
       ownerUid,
       ownerEmail: (fbUser.email || '').slice(0, 160),
       namaPramukaKhusus: group.namaPramukaKhusus.trim().slice(0, 160),
-      namaGudep: group.namaGudep.trim().slice(0, 160),
-      nomorGudep: group.nomorGudep.trim().slice(0, 40),
-      kota: group.kota.trim().slice(0, 120),
+      namaGudep: (group.namaGudep || 'Komunitas Pramuka').trim().slice(0, 160),
+      nomorGudep: (group.nomorGudep || '-').trim().slice(0, 40),
+      kota: (group.kota || 'Lintas Wilayah').trim().slice(0, 120),
+      namaPembina: group.namaPembina ? group.namaPembina.trim().slice(0, 120) : undefined,
+      catatanPembina: group.catatanPembina
+        ? group.catatanPembina.trim().slice(0, 400)
+        : undefined,
       pinAkses: cleanPin.slice(0, 64),
       passHash: nextPassHash,
+      nameHash: nextNameHash,
       pengumumanJudul: (group.pengumumanJudul || 'Pengumuman Khusus Pembina').slice(0, 200),
       pengumumanIsi: (group.pengumumanIsi || '').slice(0, 2000),
       pengumumanExpiresAt: (group.pengumumanExpiresAt || new Date().toISOString()).slice(0, 40),
@@ -189,9 +282,13 @@ export async function syncSpecialGroupToCloud(
       groupId: group.id,
       ownerUid,
       namaPramukaKhusus: group.namaPramukaKhusus.trim().slice(0, 160),
-      namaGudep: group.namaGudep.trim().slice(0, 160),
-      nomorGudep: group.nomorGudep.trim().slice(0, 40),
-      kota: group.kota.trim().slice(0, 120),
+      namaGudep: (group.namaGudep || 'Komunitas Pramuka').trim().slice(0, 160),
+      nomorGudep: (group.nomorGudep || '-').trim().slice(0, 40),
+      kota: (group.kota || 'Lintas Wilayah').trim().slice(0, 120),
+      namaPembina: group.namaPembina ? group.namaPembina.trim().slice(0, 120) : undefined,
+      catatanPembina: group.catatanPembina
+        ? group.catatanPembina.trim().slice(0, 400)
+        : undefined,
       pengumumanJudul: (group.pengumumanJudul || 'Pengumuman Khusus Pembina').slice(0, 200),
       pengumumanIsi: (group.pengumumanIsi || '').slice(0, 2000),
       pengumumanExpiresAt: (group.pengumumanExpiresAt || new Date().toISOString()).slice(0, 40),
@@ -204,59 +301,52 @@ export async function syncSpecialGroupToCloud(
       updatedAt: serverTimestamp(),
     });
 
+    const nameDoc = stripUndefinedDeep({
+      groupId: group.id,
+      ownerUid,
+      namaPramukaKhusus: group.namaPramukaKhusus.trim().slice(0, 160),
+      accessExpiresAt: accessExpiry.slice(0, 40),
+      createdAt: nameCreatedAtVal,
+      updatedAt: serverTimestamp(),
+    });
+
     const batch = writeBatch(db);
     batch.set(groupRef, groupDoc);
     batch.set(passRef, passDoc);
+    batch.set(nameRef, nameDoc);
 
     if (previousPassHash && previousPassHash !== nextPassHash) {
       batch.delete(doc(db, 'special_passes', previousPassHash));
     }
+    if (previousNameHash && previousNameHash !== nextNameHash) {
+      batch.delete(doc(db, 'special_name_index', previousNameHash));
+    }
 
     await batch.commit();
-    return nextPassHash;
+    return { passHash: nextPassHash, nameHash: nextNameHash };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, groupPath);
   }
 }
 
-export async function verifyAndFetchSpecialGroupFromCloud(
-  namaPramukaKhusus: string,
-  pinAkses: string,
-  currentUserLabel?: string
-): Promise<{
-  institution: InstitutionConfig;
-  folders: MateriFolder[];
-  passHash: string;
-} | null> {
-  const passHash = computePassHash(namaPramukaKhusus, pinAkses);
-  const path = `special_passes/${passHash}`;
-  let data: Record<string, unknown> | null = null;
-  try {
-    const snap = await getDoc(doc(db, 'special_passes', passHash));
-    if (!snap.exists()) {
-      return null;
-    }
-    data = snap.data() as Record<string, unknown>;
-  } catch (error) {
-    // Jika offline atau jaringan sementara terputus, biar pemanggil tetap cek data lokal
-    const msg = error instanceof Error ? error.message : String(error);
-    if (msg.toLowerCase().includes('offline') || msg.toLowerCase().includes('unavailable')) {
-      return null;
-    }
-    handleFirestoreError(error, OperationType.GET, path);
-  }
-
-  if (!data) return null;
-
+function hydrateInstitutionFromPassData(
+  data: Record<string, unknown>,
+  passHash: string,
+  pinAkses: string
+): { institution: InstitutionConfig; folders: MateriFolder[] } {
   const groupId = String(data.groupId || '');
+  const namaPramukaKhusus = String(data.namaPramukaKhusus || '').trim();
   const institution: InstitutionConfig = {
     id: groupId,
     ownerUid: data.ownerUid ? String(data.ownerUid) : undefined,
     passHash,
-    namaPramukaKhusus: String(data.namaPramukaKhusus || namaPramukaKhusus).trim(),
-    namaGudep: String(data.namaGudep || 'Gugus Depan'),
-    nomorGudep: String(data.nomorGudep || '00.000'),
-    kota: String(data.kota || 'Indonesia'),
+    nameHash: computeNameHash(namaPramukaKhusus),
+    namaPramukaKhusus,
+    namaGudep: String(data.namaGudep || 'Komunitas Pramuka'),
+    nomorGudep: String(data.nomorGudep || '-'),
+    kota: String(data.kota || 'Lintas Wilayah'),
+    namaPembina: data.namaPembina ? String(data.namaPembina) : undefined,
+    catatanPembina: data.catatanPembina ? String(data.catatanPembina) : undefined,
     pinAkses: normalizePinAkses(pinAkses),
     pengumumanJudul: String(data.pengumumanJudul || 'Pengumuman Khusus Pembina'),
     pengumumanIsi: String(data.pengumumanIsi || ''),
@@ -276,30 +366,122 @@ export async function verifyAndFetchSpecialGroupFromCloud(
       }))
     : [];
 
+  return { institution, folders };
+}
+
+export type CloudVerifyOutcome =
+  | {
+      status: 'found';
+      institution: InstitutionConfig;
+      folders: MateriFolder[];
+      passHash: string;
+    }
+  | {
+      status: 'wrong_pin';
+      namaPramukaKhusus: string;
+    }
+  | {
+      status: 'not_found';
+    }
+  | {
+      status: 'network_error';
+    };
+
+export async function verifyAndFetchSpecialGroupFromCloud(
+  namaPramukaKhusus: string,
+  pinAkses: string,
+  currentUserLabel?: string
+): Promise<CloudVerifyOutcome> {
+  const passHash = computePassHash(namaPramukaKhusus, pinAkses);
+  const nameHash = computeNameHash(namaPramukaKhusus);
+  const path = `special_passes/${passHash}`;
+
+  let data: Record<string, unknown> | null = null;
+  try {
+    const snap = await withTimeout(getDoc(doc(db, 'special_passes', passHash)));
+    if (!snap.exists()) {
+      // Cek indeks nama untuk membedakan 'Nama tidak ditemukan' vs 'PIN salah'
+      try {
+        const nameSnap = await withTimeout(
+          getDoc(doc(db, 'special_name_index', nameHash)),
+          5000
+        );
+        if (nameSnap.exists()) {
+          const nameData = nameSnap.data() as Record<string, unknown>;
+          return {
+            status: 'wrong_pin',
+            namaPramukaKhusus: String(nameData.namaPramukaKhusus || namaPramukaKhusus.trim()),
+          };
+        }
+      } catch {
+        // Abaikan jika indeks nama gagal dimuat
+      }
+      return { status: 'not_found' };
+    }
+    data = snap.data() as Record<string, unknown>;
+  } catch (error) {
+    const msg = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+    if (
+      msg.includes('offline') ||
+      msg.includes('unavailable') ||
+      msg.includes('cloud_timeout') ||
+      msg.includes('network')
+    ) {
+      return { status: 'network_error' };
+    }
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+
+  if (!data) return { status: 'not_found' };
+
+  const { institution, folders } = hydrateInstitutionFromPassData(
+    data,
+    passHash,
+    pinAkses
+  );
+
   // Daftarkan keanggotaan di subcollection jika user sedang login dengan Firebase Auth
-  // agar bisa langsung ikut Live Chat cloud di kelompok ini
   const fbUser = auth.currentUser;
-  if (fbUser && fbUser.emailVerified && groupId) {
-    const memberPath = `special_groups/${groupId}/members/${fbUser.uid}`;
+  if (fbUser && fbUser.emailVerified && institution.id) {
+    const memberPath = `special_groups/${institution.id}/members/${fbUser.uid}`;
     try {
-      const memberRef = doc(db, 'special_groups', groupId, 'members', fbUser.uid);
+      const memberRef = doc(db, 'special_groups', institution.id, 'members', fbUser.uid);
       const memberSnap = await getDoc(memberRef);
       if (!memberSnap.exists()) {
         await setDoc(memberRef, {
           uid: fbUser.uid,
-          groupId,
+          groupId: institution.id,
           passHash,
           displayName: (currentUserLabel || fbUser.displayName || 'Anggota Pramuka').slice(0, 120),
           createdAt: serverTimestamp(),
         });
       }
     } catch {
-      // Non-fatal: anggota tetap bisa akses konten Pramuka Khusus meski sub-registrasi chat tertunda
       console.warn('Gagal mendaftarkan keanggotaan chat cloud di', memberPath);
     }
   }
 
-  return { institution, folders, passHash };
+  return { status: 'found', institution, folders, passHash };
+}
+
+export function subscribeSpecialPassLive(
+  passHash: string,
+  pinAkses: string,
+  onUpdate: (payload: { institution: InstitutionConfig; folders: MateriFolder[] }) => void
+): () => void {
+  if (!passHash) return () => {};
+  const passRef = doc(db, 'special_passes', passHash);
+  return onSnapshot(
+    passRef,
+    (snap) => {
+      if (!snap.exists()) return;
+      const data = snap.data() as Record<string, unknown>;
+      onUpdate(hydrateInstitutionFromPassData(data, passHash, pinAkses));
+    },
+    (error) => {
+      console.warn('Sinkronisasi konten komunitas live terjeda:', error.message);
+    }
+  );
 }
 
 export async function fetchOwnedOrAdminGroupsFromCloud(
@@ -319,14 +501,18 @@ export async function fetchOwnedOrAdminGroupsFromCloud(
 
     for (const docSnap of snap.docs) {
       const d = docSnap.data() as Record<string, unknown>;
+      const nama = String(d.namaPramukaKhusus || '');
       const inst: InstitutionConfig = {
         id: String(d.id || docSnap.id),
         ownerUid: d.ownerUid ? String(d.ownerUid) : undefined,
         passHash: d.passHash ? String(d.passHash) : undefined,
-        namaPramukaKhusus: String(d.namaPramukaKhusus || ''),
-        namaGudep: String(d.namaGudep || ''),
-        nomorGudep: String(d.nomorGudep || ''),
-        kota: String(d.kota || ''),
+        nameHash: d.nameHash ? String(d.nameHash) : computeNameHash(nama),
+        namaPramukaKhusus: nama,
+        namaGudep: String(d.namaGudep || 'Komunitas Pramuka'),
+        nomorGudep: String(d.nomorGudep || '-'),
+        kota: String(d.kota || 'Lintas Wilayah'),
+        namaPembina: d.namaPembina ? String(d.namaPembina) : undefined,
+        catatanPembina: d.catatanPembina ? String(d.catatanPembina) : undefined,
         pinAkses: String(d.pinAkses || ''),
         pengumumanJudul: String(d.pengumumanJudul || 'Pengumuman Khusus Pembina'),
         pengumumanIsi: String(d.pengumumanIsi || ''),
@@ -348,31 +534,6 @@ export async function fetchOwnedOrAdminGroupsFromCloud(
     return { institutions, folders };
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
-  }
-}
-
-export async function ensureGroupChatMember(
-  groupId: string,
-  passHash: string,
-  displayName: string
-): Promise<boolean> {
-  const fbUser = auth.currentUser;
-  if (!fbUser || !fbUser.emailVerified || !passHash) return false;
-  try {
-    const memberRef = doc(db, 'special_groups', groupId, 'members', fbUser.uid);
-    const snap = await getDoc(memberRef);
-    if (!snap.exists()) {
-      await setDoc(memberRef, {
-        uid: fbUser.uid,
-        groupId,
-        passHash,
-        displayName: (displayName || fbUser.displayName || 'Anggota Pramuka').slice(0, 120),
-        createdAt: serverTimestamp(),
-      });
-    }
-    return true;
-  } catch {
-    return false;
   }
 }
 

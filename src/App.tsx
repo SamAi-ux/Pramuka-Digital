@@ -67,14 +67,17 @@ import {
   signInWithGoogleFirebase,
   signOutFirebase,
   subscribeGroupChatMessages,
+  subscribeSpecialPassLive,
   syncSpecialGroupToCloud,
   syncUserAccountToCloud,
   verifyAndFetchSpecialGroupFromCloud,
 } from './utils/cloudSync';
 import {
+  computeNameHash,
   computePassHash,
   getInstitutionRemainingSeconds,
   isInstitutionAccessActive,
+  normalizePinAkses,
   validateInstitutionAccess,
 } from './utils/institutionAuth';
 
@@ -546,6 +549,58 @@ export default function App() {
     return () => unsub();
   }, [isInstitutionMode, activeInstitution, firebaseUser]);
 
+  // Sinkronisasi konten Pramuka Khusus secara live ke seluruh HP anggota yang aktif di komunitas ini
+  const lastLiveFingerprintRef = useRef<string>('');
+  useEffect(() => {
+    const accessOk = isInstitutionAccessActive(activeInstitution);
+    if (!isInstitutionMode || !accessOk || !activeInstitution.pinAkses) return;
+    const passHash =
+      activeInstitution.passHash ||
+      computePassHash(activeInstitution.namaPramukaKhusus, activeInstitution.pinAkses);
+
+    const unsub = subscribeSpecialPassLive(
+      passHash,
+      activeInstitution.pinAkses,
+      ({ institution: liveInst, folders: liveFolders }) => {
+        const fingerprint = JSON.stringify({
+          n: liveInst.namaPramukaKhusus,
+          p: liveInst.pengumumanJudul,
+          i: liveInst.pengumumanIsi,
+          e: liveInst.pengumumanExpiresAt,
+          a: liveInst.accessExpiresAt,
+          m: liveInst.materi.length,
+          k: liveInst.kegiatan.length,
+          l: liveInst.labTasks.length,
+          f: liveFolders.length,
+          mh: liveInst.materi.map((x) => `${x.id}:${x.updatedAt || x.title}`).join(','),
+          kh: liveInst.kegiatan.map((x) => `${x.id}:${x.title}:${x.status}`).join(','),
+          lh: liveInst.labTasks.map((x) => `${x.id}:${x.title}`).join(','),
+        });
+        if (lastLiveFingerprintRef.current === fingerprint) return;
+        lastLiveFingerprintRef.current = fingerprint;
+
+        setInstitutions((prev) =>
+          prev.map((inst) => (inst.id === liveInst.id ? liveInst : inst))
+        );
+        if (liveFolders.length > 0) {
+          setMateriFolders((prev) => {
+            const others = prev.filter((f) => f.institutionId !== liveInst.id);
+            return [...others, ...liveFolders];
+          });
+        }
+      }
+    );
+
+    return () => unsub();
+  }, [
+    isInstitutionMode,
+    activeInstitution.id,
+    activeInstitution.passHash,
+    activeInstitution.namaPramukaKhusus,
+    activeInstitution.pinAkses,
+    activeInstitution.accessExpiresAt,
+  ]);
+
   // Timer otomatis mengakhiri tampilan jika masa berlaku akses habis & hitung mundur pengumuman
   useEffect(() => {
     const syncExpiry = () => {
@@ -854,7 +909,8 @@ export default function App() {
     async (
       targetInst: InstitutionConfig,
       foldersSnapshot: MateriFolder[],
-      previousPassHash?: string
+      previousPassHash?: string,
+      previousNameHash?: string
     ) => {
       const fbUser = auth.currentUser;
       if (!fbUser || !fbUser.emailVerified) return;
@@ -862,15 +918,19 @@ export default function App() {
         (f) => f.institutionId === targetInst.id
       );
       try {
-        const nextHash = await syncSpecialGroupToCloud(
-          targetInst,
-          scopedFolders,
-          fbUser,
-          previousPassHash
-        );
+        const { passHash: nextHash, nameHash: nextNameHash } =
+          await syncSpecialGroupToCloud(
+            targetInst,
+            scopedFolders,
+            fbUser,
+            previousPassHash,
+            previousNameHash
+          );
         setInstitutions((prev) =>
           prev.map((inst) =>
-            inst.id === targetInst.id ? { ...inst, passHash: nextHash } : inst
+            inst.id === targetInst.id
+              ? { ...inst, passHash: nextHash, nameHash: nextNameHash }
+              : inst
           )
         );
       } catch (err) {
@@ -885,11 +945,18 @@ export default function App() {
     const prevPassHash =
       prevInst?.passHash ||
       (prevInst ? computePassHash(prevInst.namaPramukaKhusus, prevInst.pinAkses) : undefined);
+    const prevNameHash =
+      prevInst?.nameHash ||
+      (prevInst ? computeNameHash(prevInst.namaPramukaKhusus) : undefined);
 
-    const nextPassHash = computePassHash(updated.namaPramukaKhusus, updated.pinAkses);
+    const cleanPin = normalizePinAkses(updated.pinAkses);
+    const nextPassHash = computePassHash(updated.namaPramukaKhusus, cleanPin);
+    const nextNameHash = computeNameHash(updated.namaPramukaKhusus);
     const nextInst: InstitutionConfig = {
       ...updated,
+      pinAkses: cleanPin,
       passHash: nextPassHash,
+      nameHash: nextNameHash,
     };
 
     setInstitutions((prev) =>
@@ -902,22 +969,32 @@ export default function App() {
         kota: nextInst.kota,
       });
     }
-    void syncInstitutionRecordToCloud(nextInst, materiFolders, prevPassHash);
+    void syncInstitutionRecordToCloud(
+      nextInst,
+      materiFolders,
+      prevPassHash,
+      prevNameHash
+    );
   };
 
   const handleCreateInstitution = (payload: CreateInstitutionPayload) => {
     const newId = `inst-${Date.now()}`;
+    const cleanPin = normalizePinAkses(payload.pinAkses);
+    const cleanName = payload.namaPramukaKhusus.trim();
     const newInst: InstitutionConfig = {
       id: newId,
       ownerUid: firebaseUser?.uid,
-      passHash: computePassHash(payload.namaPramukaKhusus, payload.pinAkses),
-      namaPramukaKhusus: payload.namaPramukaKhusus,
-      namaGudep: payload.namaGudep,
-      nomorGudep: payload.nomorGudep,
-      kota: payload.kota,
-      pinAkses: payload.pinAkses,
-      pengumumanJudul: `Pengumuman Pembina ${payload.namaPramukaKhusus}`,
-      pengumumanIsi: `Selamat datang di ruang khusus ${payload.namaPramukaKhusus}. Pantau materi, agenda, dan tugas kelompok di sini.`,
+      passHash: computePassHash(cleanName, cleanPin),
+      nameHash: computeNameHash(cleanName),
+      namaPramukaKhusus: cleanName,
+      namaPembina: payload.namaPembina?.trim() || undefined,
+      catatanPembina: payload.catatanPembina?.trim() || undefined,
+      namaGudep: payload.namaGudep?.trim() || 'Komunitas Pramuka',
+      nomorGudep: payload.nomorGudep?.trim() || '-',
+      kota: payload.kota?.trim() || 'Lintas Wilayah',
+      pinAkses: cleanPin,
+      pengumumanJudul: `Pengumuman Pembina ${cleanName}`,
+      pengumumanIsi: `Selamat datang di ruang khusus ${cleanName}. Pantau materi, agenda, dan tugas kelompok di sini.`,
       pengumumanExpiresAt: createFutureIsoTimestamp(24),
       accessExpiresAt: createFutureIsoTimestamp(24 * 365),
       materi: [],
@@ -950,11 +1027,23 @@ export default function App() {
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      if (msg.includes('popup-closed-by-user')) {
+      if (msg.includes('WEBVIEW_AUTH_UNSUPPORTED')) {
+        showTempAdminNotice(
+          'Login Google tidak dapat dibuka di dalam WebView APK. Klik "Salin Link Chrome" lalu buka link tersebut di browser Chrome untuk menyambungkan Akun Google & sinkronkan cloud.'
+        );
+      } else if (msg.includes('unauthorized-domain')) {
+        showTempAdminNotice(
+          'Domain ini belum diizinkan untuk Login Google. Buka versi web resmi di Chrome untuk menghubungkan Akun Google.'
+        );
+      } else if (msg.includes('popup-blocked')) {
+        showTempAdminNotice(
+          'Pop-up Google diblokir oleh browser. Izinkan pop-up pada browser lalu klik Hubungkan Akun Google lagi.'
+        );
+      } else if (msg.includes('popup-closed-by-user')) {
         showTempAdminNotice('Koneksi Google dibatalkan.');
       } else {
         showTempAdminNotice(
-          'Gagal menghubungkan Akun Google. Pastikan pop-up browser diizinkan.'
+          'Gagal menghubungkan Akun Google. Pastikan pop-up browser diizinkan atau buka aplikasi lewat Chrome.'
         );
       }
     } finally {
@@ -984,9 +1073,16 @@ export default function App() {
     }
   };
 
+  const adminNoticeTimerRef = useRef<number | null>(null);
   const showTempAdminNotice = useCallback((msg: string) => {
     setAdminNotice(msg);
-    window.setTimeout(() => setAdminNotice(''), 3200);
+    if (adminNoticeTimerRef.current) {
+      window.clearTimeout(adminNoticeTimerRef.current);
+    }
+    adminNoticeTimerRef.current = window.setTimeout(() => {
+      setAdminNotice('');
+      adminNoticeTimerRef.current = null;
+    }, 6500);
   }, []);
 
   const handleCreateFolder = (name: string, description?: string) => {
@@ -1299,30 +1395,37 @@ export default function App() {
     pinAkses: string
   ): Promise<AccessActivationResult> => {
     let mergedInstitutions = institutions;
+    let cloudStatus: 'found' | 'wrong_pin' | 'not_found' | 'network_error' = 'not_found';
+    let cloudWrongPinName = '';
 
     try {
-      const cloudMatch = await verifyAndFetchSpecialGroupFromCloud(
+      const cloudOutcome = await verifyAndFetchSpecialGroupFromCloud(
         namaPramukaKhusus,
         pinAkses,
         user.usernameKakak || user.name
       );
-      if (cloudMatch) {
-        const cloudInst = cloudMatch.institution;
+      cloudStatus = cloudOutcome.status;
+
+      if (cloudOutcome.status === 'found') {
+        const cloudInst = cloudOutcome.institution;
         mergedInstitutions = [
           cloudInst,
           ...institutions.filter((i) => i.id !== cloudInst.id),
         ];
         setInstitutions(mergedInstitutions);
-        if (cloudMatch.folders.length > 0) {
+        if (cloudOutcome.folders.length > 0) {
           setMateriFolders((prev) => {
             const byId = new Map<string, MateriFolder>();
             for (const f of prev) byId.set(f.id, f);
-            for (const cf of cloudMatch.folders) byId.set(cf.id, cf);
+            for (const cf of cloudOutcome.folders) byId.set(cf.id, cf);
             return Array.from(byId.values());
           });
         }
+      } else if (cloudOutcome.status === 'wrong_pin') {
+        cloudWrongPinName = cloudOutcome.namaPramukaKhusus;
       }
     } catch (err) {
+      cloudStatus = 'network_error';
       console.warn('Pengecekan cloud Pramuka Khusus beralih ke cache lokal:', err);
     }
 
@@ -1332,6 +1435,24 @@ export default function App() {
       pinAkses
     );
     if (!check.result.ok || !check.matchedInstitution) {
+      if (cloudStatus === 'wrong_pin' && cloudWrongPinName) {
+        return {
+          ok: false,
+          status: 'invalid',
+          errorCode: 'wrong_pin',
+          institutionName: cloudWrongPinName,
+          message: `❌ PIN salah untuk komunitas "${cloudWrongPinName}". Periksa kembali PIN akses dari Pembina Anda.`,
+        };
+      }
+      if (cloudStatus === 'network_error') {
+        return {
+          ok: false,
+          status: 'invalid',
+          errorCode: 'network',
+          message:
+            '⚠️ Koneksi ke server cloud lambat atau terputus saat mencari komunitas tersebut. Periksa internet lalu coba lagi.',
+        };
+      }
       return check.result;
     }
 

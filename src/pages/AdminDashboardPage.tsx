@@ -7,6 +7,7 @@ import {
   Cloud,
   CloudOff,
   Compass,
+  Copy,
   FilePlus2,
   Folder,
   FolderOpen,
@@ -30,16 +31,20 @@ import {
   MateriItem,
   MateriSourceType,
 } from '../types/scout';
+import { getShareableBrowserLoginUrl, isEmbeddedWebView } from '../utils/cloudSync';
 import { formatFileSize } from '../utils/fileStorage';
+import { normalizePinAkses } from '../utils/institutionAuth';
 import { stripHtmlToText } from '../utils/richContent';
 
 export type AdminSectionTab = 'materi' | 'kegiatan' | 'lab' | 'lembaga';
 
 export interface CreateInstitutionPayload {
   namaPramukaKhusus: string;
-  namaGudep: string;
-  nomorGudep: string;
-  kota: string;
+  namaGudep?: string;
+  nomorGudep?: string;
+  kota?: string;
+  namaPembina?: string;
+  catatanPembina?: string;
   pinAkses: string;
 }
 
@@ -157,16 +162,23 @@ export function AdminDashboardPage({
   const [newFolderName, setNewFolderName] = useState('');
   const [newFolderDesc, setNewFolderDesc] = useState('');
 
-  // Form tambah Gugus Depan / Pramuka Khusus baru
+  // Form tambah Komunitas / Gugus Depan Pramuka Khusus baru
   const [showNewInstForm, setShowNewInstForm] = useState(false);
   const [newInstName, setNewInstName] = useState('');
+  const [newInstPin, setNewInstPin] = useState('');
+  const [newInstPembina, setNewInstPembina] = useState('');
+  const [newInstCatatan, setNewInstCatatan] = useState('');
   const [newInstGudep, setNewInstGudep] = useState('');
   const [newInstNomor, setNewInstNomor] = useState('');
   const [newInstKota, setNewInstKota] = useState('');
-  const [newInstPin, setNewInstPin] = useState('');
+  const [copiedPair, setCopiedPair] = useState(false);
+  const [copiedChromeLink, setCopiedChromeLink] = useState(false);
+  const inWebView = isEmbeddedWebView();
 
-  // Pengaturan Lembaga, PIN & Pengumuman Khusus
+  // Pengaturan Komunitas, PIN & Pengumuman Khusus
   const [namaPramukaKhusus, setNamaPramukaKhusus] = useState(institution.namaPramukaKhusus);
+  const [namaPembina, setNamaPembina] = useState(institution.namaPembina || '');
+  const [catatanPembina, setCatatanPembina] = useState(institution.catatanPembina || '');
   const [namaGudep, setNamaGudep] = useState(institution.namaGudep);
   const [nomorGudep, setNomorGudep] = useState(institution.nomorGudep);
   const [kota, setKota] = useState(institution.kota);
@@ -187,6 +199,8 @@ export function AdminDashboardPage({
 
   useEffect(() => {
     setNamaPramukaKhusus(institution.namaPramukaKhusus);
+    setNamaPembina(institution.namaPembina || '');
+    setCatatanPembina(institution.catatanPembina || '');
     setNamaGudep(institution.namaGudep);
     setNomorGudep(institution.nomorGudep);
     setKota(institution.kota);
@@ -251,38 +265,67 @@ export function AdminDashboardPage({
       ? new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString()
       : parsedAccessExpiry.toISOString();
 
+    const cleanPin =
+      normalizePinAkses(pinAkses) || normalizePinAkses(institution.pinAkses);
+    setPinAkses(cleanPin);
+
     onUpdateInstitution({
       ...institution,
       namaPramukaKhusus: namaPramukaKhusus.trim() || institution.namaPramukaKhusus,
-      namaGudep: namaGudep.trim() || institution.namaGudep,
-      nomorGudep: nomorGudep.trim() || institution.nomorGudep,
-      kota: kota.trim() || institution.kota,
-      pinAkses: pinAkses.trim() || institution.pinAkses,
+      namaPembina: namaPembina.trim() || undefined,
+      catatanPembina: catatanPembina.trim() || undefined,
+      namaGudep: namaGudep.trim() || 'Komunitas Pramuka',
+      nomorGudep: nomorGudep.trim() || '-',
+      kota: kota.trim() || 'Lintas Wilayah',
+      pinAkses: cleanPin,
       pengumumanJudul: pengumumanJudul.trim() || 'Pengumuman Khusus Pembina',
       pengumumanIsi: pengumumanIsi.trim() || institution.pengumumanIsi,
       pengumumanExpiresAt: nextIsoExpiry,
       accessExpiresAt: nextIsoAccessExpiry,
     });
-    showNotice('Identitas Gudep, Pengumuman Khusus, dan PIN/Sandi Akses berhasil disimpan.');
+    showNotice('Komunitas Pramuka Khusus & PIN Akses berhasil disimpan dan disinkronkan.');
   };
 
   const handleCreateInstitutionSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!newInstName.trim() || !newInstPin.trim()) return;
+    const cleanName = newInstName.trim();
+    const cleanPin = normalizePinAkses(newInstPin);
+    if (!cleanName || !cleanPin) return;
     onCreateInstitution({
-      namaPramukaKhusus: newInstName.trim(),
-      namaGudep: newInstGudep.trim() || 'Gugus Depan Baru',
-      nomorGudep: newInstNomor.trim() || '00.000',
-      kota: newInstKota.trim() || 'Indonesia',
-      pinAkses: newInstPin.trim(),
+      namaPramukaKhusus: cleanName,
+      namaPembina: newInstPembina.trim() || undefined,
+      catatanPembina: newInstCatatan.trim() || undefined,
+      namaGudep: newInstGudep.trim() || 'Komunitas Pramuka',
+      nomorGudep: newInstNomor.trim() || '-',
+      kota: newInstKota.trim() || 'Lintas Wilayah',
+      pinAkses: cleanPin,
     });
     setNewInstName('');
+    setNewInstPin('');
+    setNewInstPembina('');
+    setNewInstCatatan('');
     setNewInstGudep('');
     setNewInstNomor('');
     setNewInstKota('');
-    setNewInstPin('');
     setShowNewInstForm(false);
-    showNotice('Gugus Depan Pramuka Khusus baru berhasil ditambahkan.');
+    showNotice(`Komunitas "${cleanName}" berhasil dibuat. Bagikan Nama & PIN kepada anggota.`);
+  };
+
+  const handleCopyNamaAndPin = async () => {
+    const cleanName = namaPramukaKhusus.trim() || institution.namaPramukaKhusus;
+    const cleanPin =
+      normalizePinAkses(pinAkses) || normalizePinAkses(institution.pinAkses);
+    const shareText = `Akses Pramuka Khusus\nNama Pramuka Khusus: ${cleanName}\nPIN: ${cleanPin}`;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareText);
+      }
+      setCopiedPair(true);
+      showNotice('Nama Pramuka Khusus & PIN berhasil disalin ke papan klip.');
+      window.setTimeout(() => setCopiedPair(false), 2200);
+    } catch {
+      showNotice(`Bagikan manual -> Nama: ${cleanName} | PIN: ${cleanPin}`);
+    }
   };
 
   const query = searchQuery.trim().toLowerCase();
@@ -453,6 +496,8 @@ export function AdminDashboardPage({
               <span className="leading-snug">
                 {cloudConnected
                   ? `Sinkronisasi Cloud Aktif (${cloudUserEmail || 'Google'}) · Dapat diakses dari HP user lain lintas lembaga & wilayah.`
+                  : inWebView
+                  ? 'Mode APK/WebView terdeteksi: Hubungkan Akun Google melalui browser Chrome agar tidak dialihkan ke halaman error WebView.'
                   : 'Akun Google Pembina belum terhubung. Hubungkan agar Pramuka Khusus & Sandi tersinkron ke seluruh HP pengguna.'}
               </span>
             </div>
@@ -470,13 +515,39 @@ export function AdminDashboardPage({
                 <span>{isCloudSyncing ? 'Menyinkronkan...' : 'Sinkronkan Cloud'}</span>
               </button>
             ) : (
-              <button
-                type="button"
-                onClick={() => void onConnectCloudGoogle()}
-                className="min-h-[34px] px-3 py-1 rounded-lg bg-[#FBC02D] text-[#3B1A08] font-bold shrink-0"
-              >
-                Hubungkan Akun Google
-              </button>
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                {(inWebView || /chrome|webview|diblokir|domain/i.test(activeNotice)) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const url = getShareableBrowserLoginUrl();
+                      void navigator.clipboard?.writeText(url).catch(() => {});
+                      setCopiedChromeLink(true);
+                      showNotice(
+                        `Link web disalin (${url}). Tempel & buka di Chrome untuk menghubungkan Akun Google.`
+                      );
+                      window.setTimeout(() => setCopiedChromeLink(false), 3000);
+                    }}
+                    className={`min-h-[34px] px-3 py-1 rounded-lg font-bold flex items-center gap-1 ${
+                      inWebView
+                        ? 'bg-[#FBC02D] text-[#3B1A08]'
+                        : 'bg-krem/90 text-cokelat'
+                    }`}
+                  >
+                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{copiedChromeLink ? 'Link Tersalin' : 'Salin Link Chrome'}</span>
+                  </button>
+                )}
+                {!inWebView && (
+                  <button
+                    type="button"
+                    onClick={() => void onConnectCloudGoogle()}
+                    className="min-h-[34px] px-3 py-1 rounded-lg bg-[#FBC02D] text-[#3B1A08] font-bold"
+                  >
+                    Hubungkan Akun Google
+                  </button>
+                )}
+              </div>
             )}
           </div>
         </div>
@@ -530,7 +601,13 @@ export function AdminDashboardPage({
       </section>
 
       {activeNotice && (
-        <div className="rounded-2xl bg-hijau/15 border border-hijau/35 px-4 py-3 text-xs font-semibold text-hijau dark:text-[#81C784] flex items-center gap-2">
+        <div
+          className={`rounded-2xl px-4 py-3 text-xs font-semibold flex items-center gap-2 border ${
+            /gagal|tidak dapat|diblokir|belum diizinkan/i.test(activeNotice)
+              ? 'bg-amber-500/15 border-amber-500/40 text-amber-900 dark:text-amber-200'
+              : 'bg-hijau/15 border-hijau/35 text-hijau dark:text-[#81C784]'
+          }`}
+        >
           <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{activeNotice}</span>
         </div>
@@ -1093,7 +1170,7 @@ export function AdminDashboardPage({
                 onClick={() => setShowNewInstForm((v) => !v)}
                 className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-hijau text-krem text-xs font-semibold"
               >
-                {showNewInstForm ? 'Tutup Form' : '+ Tambah Gugus Depan'}
+                {showNewInstForm ? 'Tutup Form' : '+ Tambah Komunitas'}
               </button>
             </div>
 
@@ -1106,7 +1183,7 @@ export function AdminDashboardPage({
                   type="text"
                   value={newInstName}
                   onChange={(e) => setNewInstName(e.target.value)}
-                  placeholder="Nama Pramuka Khusus (cth: Pramuka Garuda 05.019)"
+                  placeholder="Nama Pramuka Khusus * (cth: Ambalan Elang Muda)"
                   className="min-h-[40px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#241B18] border border-khaki/35 dark:border-[#3E2D26] text-xs sm:text-sm"
                   required
                 />
@@ -1115,15 +1192,29 @@ export function AdminDashboardPage({
                   maxLength={64}
                   value={newInstPin}
                   onChange={(e) => setNewInstPin(e.target.value)}
-                  placeholder="Pin Akses / Sandi (cth: 05019)"
+                  placeholder="PIN Akses * (spasi ujung dirapikan)"
                   className="min-h-[40px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#241B18] border border-khaki/35 dark:border-[#3E2D26] text-xs sm:text-sm font-mono"
                   required
                 />
                 <input
                   type="text"
+                  value={newInstPembina}
+                  onChange={(e) => setNewInstPembina(e.target.value)}
+                  placeholder="Nama Pembina / Pengelola (Opsional)"
+                  className="min-h-[40px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#241B18] border border-khaki/35 dark:border-[#3E2D26] text-xs sm:text-sm"
+                />
+                <input
+                  type="text"
+                  value={newInstCatatan}
+                  onChange={(e) => setNewInstCatatan(e.target.value)}
+                  placeholder="Catatan Singkat Komunitas (Opsional)"
+                  className="min-h-[40px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#241B18] border border-khaki/35 dark:border-[#3E2D26] text-xs sm:text-sm"
+                />
+                <input
+                  type="text"
                   value={newInstGudep}
                   onChange={(e) => setNewInstGudep(e.target.value)}
-                  placeholder="Nama Pangkalan / Sekolah"
+                  placeholder="Nama Pangkalan / Sekolah (Opsional)"
                   className="min-h-[40px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#241B18] border border-khaki/35 dark:border-[#3E2D26] text-xs sm:text-sm"
                 />
                 <div className="flex gap-2">
@@ -1131,23 +1222,26 @@ export function AdminDashboardPage({
                     type="text"
                     value={newInstNomor}
                     onChange={(e) => setNewInstNomor(e.target.value)}
-                    placeholder="No. Gudep"
+                    placeholder="No. Gudep (Opsional)"
                     className="w-1/2 min-h-[40px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#241B18] border border-khaki/35 dark:border-[#3E2D26] text-xs sm:text-sm font-mono"
                   />
                   <input
                     type="text"
                     value={newInstKota}
                     onChange={(e) => setNewInstKota(e.target.value)}
-                    placeholder="Kota"
+                    placeholder="Wilayah / Kota (Opsional)"
                     className="w-1/2 min-h-[40px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#241B18] border border-khaki/35 dark:border-[#3E2D26] text-xs sm:text-sm"
                   />
                 </div>
+                <p className="sm:col-span-2 text-[11px] text-cokelat/70 dark:text-[#B8A39B]">
+                  Sekolah, nomor gudep, wilayah, dan Gmail bersifat opsional. Anggota mana pun tetap dapat masuk selama Nama Pramuka Khusus &amp; PIN cocok.
+                </p>
                 <div className="sm:col-span-2 flex justify-end">
                   <button
                     type="submit"
                     className="min-h-[40px] px-4 py-1.5 rounded-xl bg-cokelat text-krem dark:bg-[#E8C597] dark:text-[#241712] text-xs font-semibold"
                   >
-                    Simpan Gugus Depan Baru
+                    Simpan Komunitas Baru
                   </button>
                 </div>
               </form>
@@ -1169,7 +1263,7 @@ export function AdminDashboardPage({
                   >
                     <p className="font-bold">{inst.namaPramukaKhusus}</p>
                     <p className="text-[11px] opacity-80 font-mono">
-                      Gudep {inst.nomorGudep} · PIN: {inst.pinAkses}
+                      PIN: {inst.pinAkses}{inst.namaPembina ? ` · ${inst.namaPembina}` : ''}
                     </p>
                   </button>
                 );
@@ -1181,22 +1275,36 @@ export function AdminDashboardPage({
             onSubmit={handleSaveLembaga}
             className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-4 sm:p-5 space-y-4"
           >
-            <div>
-              <h2 className="font-display text-base sm:text-lg font-bold text-cokelat dark:text-[#F5EFE8]">
-                Identitas Lembaga & PIN Akses · {institution.namaPramukaKhusus}
-              </h2>
-              <p className="text-xs text-cokelat/75 dark:text-[#B8A39B] mt-0.5">
-                Anggota memasukkan Nama Pramuka Khusus dan PIN Akses di bawah ini untuk masuk khusus ke kelompok ini.
-              </p>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="font-display text-base sm:text-lg font-bold text-cokelat dark:text-[#F5EFE8]">
+                  Komunitas &amp; PIN Akses · {institution.namaPramukaKhusus}
+                </h2>
+                <p className="text-xs text-cokelat/75 dark:text-[#B8A39B] mt-0.5">
+                  Bagikan pasangan Nama Pramuka Khusus &amp; PIN ke anak didik untuk akses lintas perangkat tanpa syarat kesamaan Gmail, sekolah, atau wilayah.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleCopyNamaAndPin()}
+                className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] hover:border-cokelat text-xs font-semibold text-cokelat dark:text-[#F5EFE8] flex items-center gap-1.5 shrink-0"
+              >
+                {copiedPair ? (
+                  <Check className="w-3.5 h-3.5 text-hijau" aria-hidden="true" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+                <span>{copiedPair ? 'Nama & PIN Tersalin' : 'Salin Nama & PIN'}</span>
+              </button>
             </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div className="sm:col-span-2">
+            <div>
               <label
                 htmlFor="adm-nama-khusus"
                 className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1"
               >
-                Nama Pramuka Khusus (Identitas Aplikasi Lembaga)
+                Nama Pramuka Khusus *
               </label>
               <input
                 id="adm-nama-khusus"
@@ -1210,61 +1318,10 @@ export function AdminDashboardPage({
 
             <div>
               <label
-                htmlFor="adm-nama-gudep"
-                className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1"
-              >
-                Nama Gudep / Pangkalan
-              </label>
-              <input
-                id="adm-nama-gudep"
-                type="text"
-                value={namaGudep}
-                onChange={(e) => setNamaGudep(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
-                required
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="adm-nomor-gudep"
-                className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1"
-              >
-                Nomor Gudep
-              </label>
-              <input
-                id="adm-nomor-gudep"
-                type="text"
-                value={nomorGudep}
-                onChange={(e) => setNomorGudep(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm font-mono text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
-                required
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="adm-kota"
-                className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1"
-              >
-                Kota / Kwarcab
-              </label>
-              <input
-                id="adm-kota"
-                type="text"
-                value={kota}
-                onChange={(e) => setKota(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
-                required
-              />
-            </div>
-
-            <div>
-              <label
                 htmlFor="adm-pin-khusus"
                 className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1"
               >
-                PIN Akses / Sandi Pramuka Khusus
+                PIN Akses Khusus *
               </label>
               <input
                 id="adm-pin-khusus"
@@ -1275,6 +1332,92 @@ export function AdminDashboardPage({
                 className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm font-mono font-bold text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
                 required
               />
+            </div>
+
+            <div>
+              <label
+                htmlFor="adm-nama-pembina"
+                className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1"
+              >
+                Nama Pembina / Pengelola (Opsional)
+              </label>
+              <input
+                id="adm-nama-pembina"
+                type="text"
+                value={namaPembina}
+                onChange={(e) => setNamaPembina(e.target.value)}
+                placeholder="Contoh: Kakak Budi Santoso"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="adm-catatan-pembina"
+                className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1"
+              >
+                Catatan Singkat Komunitas (Opsional)
+              </label>
+              <input
+                id="adm-catatan-pembina"
+                type="text"
+                value={catatanPembina}
+                onChange={(e) => setCatatanPembina(e.target.value)}
+                placeholder="Contoh: Latihan rutin Sabtu pagi"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="adm-nama-gudep"
+                className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1"
+              >
+                Nama Gudep / Pangkalan (Opsional)
+              </label>
+              <input
+                id="adm-nama-gudep"
+                type="text"
+                value={namaGudep}
+                onChange={(e) => setNamaGudep(e.target.value)}
+                placeholder="Opsional"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label
+                  htmlFor="adm-nomor-gudep"
+                  className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1"
+                >
+                  No. Gudep (Opsional)
+                </label>
+                <input
+                  id="adm-nomor-gudep"
+                  type="text"
+                  value={nomorGudep}
+                  onChange={(e) => setNomorGudep(e.target.value)}
+                  placeholder="Opsional"
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm font-mono text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="adm-kota"
+                  className="block text-xs font-medium text-cokelat/80 dark:text-[#D9C7BF] mb-1"
+                >
+                  Wilayah / Kota (Opsional)
+                </label>
+                <input
+                  id="adm-kota"
+                  type="text"
+                  value={kota}
+                  onChange={(e) => setKota(e.target.value)}
+                  placeholder="Opsional"
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] text-sm text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
+                />
+              </div>
             </div>
 
             <div className="sm:col-span-2 rounded-xl bg-krem/70 dark:bg-[#1B1310] border border-khaki/30 dark:border-[#3E2D26] p-3.5 space-y-2">

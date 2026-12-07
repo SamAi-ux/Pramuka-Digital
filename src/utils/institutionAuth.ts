@@ -98,6 +98,10 @@ export function sha256Hex(input: string): string {
     .join('');
 }
 
+export function computeNameHash(namaPramukaKhusus: string): string {
+  return sha256Hex(normalizeSpecialName(namaPramukaKhusus));
+}
+
 export function computePassHash(namaPramukaKhusus: string, pinAkses: string): string {
   const cleanName = normalizeSpecialName(namaPramukaKhusus);
   const cleanPin = normalizePinAkses(pinAkses);
@@ -132,27 +136,54 @@ export function validateInstitutionAccess(
   matchedInstitution?: InstitutionConfig;
   remainingSeconds: number;
 } {
+  const rawName = namaPramukaKhusus.trim();
   const cleanName = normalizeSpecialName(namaPramukaKhusus);
   const cleanPin = normalizePinAkses(pinAkses);
 
-  if (!cleanName || !cleanPin) {
+  if (!cleanName) {
     return {
       result: {
         ok: false,
         status: 'invalid',
-        message:
-          '❌ Nama Pramuka Khusus atau Pin Akses tidak cocok. Periksa kembali atau hubungi Pembina.',
+        errorCode: 'not_found',
+        message: '❌ Masukkan Nama Pramuka Khusus yang valid.',
       },
       remainingSeconds: 0,
     };
   }
 
-  // Izinkan setiap user yang memasukkan Nama Pramuka Khusus & Pin Akses/Sandi dengan benar
-  // tanpa membatasi asal sekolah, gudep, atau wilayah pengguna.
-  const matched = institutions.find(
-    (inst) =>
-      normalizeSpecialName(inst.namaPramukaKhusus) === cleanName &&
-      normalizePinAkses(inst.pinAkses) === cleanPin
+  if (!cleanPin) {
+    return {
+      result: {
+        ok: false,
+        status: 'invalid',
+        errorCode: 'wrong_pin',
+        message: '❌ Masukkan PIN akses khusus yang valid.',
+      },
+      remainingSeconds: 0,
+    };
+  }
+
+  // Izinkan setiap user yang memasukkan Nama Pramuka Khusus & PIN dengan benar
+  // tanpa membatasi akun Gmail, asal sekolah, alamat sekolah, atau wilayah pengguna.
+  const matchedByName = institutions.filter(
+    (inst) => normalizeSpecialName(inst.namaPramukaKhusus) === cleanName
+  );
+
+  if (matchedByName.length === 0) {
+    return {
+      result: {
+        ok: false,
+        status: 'invalid',
+        errorCode: 'not_found',
+        message: `❌ Nama Pramuka Khusus "${rawName}" tidak ditemukan. Periksa ejaan atau hubungi Pembina Anda.`,
+      },
+      remainingSeconds: 0,
+    };
+  }
+
+  const matched = matchedByName.find(
+    (inst) => normalizePinAkses(inst.pinAkses) === cleanPin
   );
 
   if (!matched) {
@@ -160,8 +191,9 @@ export function validateInstitutionAccess(
       result: {
         ok: false,
         status: 'invalid',
-        message:
-          '❌ Nama Pramuka Khusus atau Pin Akses tidak cocok. Periksa kembali atau hubungi Pembina.',
+        errorCode: 'wrong_pin',
+        institutionName: matchedByName[0].namaPramukaKhusus,
+        message: `❌ PIN salah untuk komunitas "${matchedByName[0].namaPramukaKhusus}". Periksa kembali PIN akses dari Pembina Anda.`,
       },
       remainingSeconds: 0,
     };
@@ -173,6 +205,7 @@ export function validateInstitutionAccess(
       result: {
         ok: false,
         status: 'expired',
+        errorCode: 'expired',
         institutionName: matched.namaPramukaKhusus,
         message: `✅ Kode benar untuk ${matched.namaPramukaKhusus}, tetapi masa berlaku akses sudah berakhir. Silakan hubungi Pembina untuk memperbarui.`,
       },
