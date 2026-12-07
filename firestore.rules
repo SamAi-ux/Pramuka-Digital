@@ -1,0 +1,333 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Reusable Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSha256Id(id) {
+      return id is string && id.size() == 64 && id.matches('^[a-f0-9]{64}$');
+    }
+
+    function isAdmin() {
+      return isEmailVerified() && (
+        request.auth.token.email == 'arifwir6@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isGroupOwner(groupId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/special_groups/$(groupId)) &&
+        get(/databases/$(database)/documents/special_groups/$(groupId)).data.ownerUid == request.auth.uid;
+    }
+
+    function isGroupMember(groupId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/special_groups/$(groupId)/members/$(request.auth.uid));
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserAccount(data) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'tingkatan', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'uid', 'name', 'usernameKakak', 'email', 'tingkatan',
+          'asalSekolah', 'nomorGudep', 'regu', 'tahap', 'role',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid == request.auth.uid &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        (!('usernameKakak' in data) || (data.usernameKakak is string && data.usernameKakak.size() <= 80)) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.tingkatan is string && data.tingkatan in ['Siaga', 'Penggalang', 'Penegak', 'Pandega', 'Pembina Damping', 'Pembina'] &&
+        (!('asalSekolah' in data) || (data.asalSekolah is string && data.asalSekolah.size() <= 160)) &&
+        (!('nomorGudep' in data) || (data.nomorGudep is string && data.nomorGudep.size() <= 40)) &&
+        (!('regu' in data) || (data.regu is string && data.regu.size() <= 80)) &&
+        (!('tahap' in data) || (data.tahap is string && data.tahap.size() <= 60)) &&
+        data.role is string && data.role in ['anggota', 'pembina'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSpecialGroup(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'namaPramukaKhusus', 'namaGudep', 'nomorGudep',
+          'kota', 'pinAkses', 'passHash', 'pengumumanJudul', 'pengumumanIsi',
+          'pengumumanExpiresAt', 'materi', 'kegiatan', 'labTasks', 'folders',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerUid', 'ownerEmail', 'namaPramukaKhusus', 'namaGudep',
+          'nomorGudep', 'kota', 'pinAkses', 'passHash', 'pengumumanJudul',
+          'pengumumanIsi', 'pengumumanExpiresAt', 'accessExpiresAt',
+          'materi', 'kegiatan', 'labTasks', 'folders', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerUid) &&
+        (!('ownerEmail' in data) || (data.ownerEmail is string && data.ownerEmail.size() <= 160)) &&
+        data.namaPramukaKhusus is string && data.namaPramukaKhusus.size() >= 1 && data.namaPramukaKhusus.size() <= 160 &&
+        data.namaGudep is string && data.namaGudep.size() >= 1 && data.namaGudep.size() <= 160 &&
+        data.nomorGudep is string && data.nomorGudep.size() >= 1 && data.nomorGudep.size() <= 40 &&
+        data.kota is string && data.kota.size() >= 1 && data.kota.size() <= 120 &&
+        data.pinAkses is string && data.pinAkses.size() >= 1 && data.pinAkses.size() <= 64 &&
+        isValidSha256Id(data.passHash) &&
+        data.pengumumanJudul is string && data.pengumumanJudul.size() <= 200 &&
+        data.pengumumanIsi is string && data.pengumumanIsi.size() <= 2000 &&
+        data.pengumumanExpiresAt is string && data.pengumumanExpiresAt.size() <= 40 &&
+        (!('accessExpiresAt' in data) || (data.accessExpiresAt is string && data.accessExpiresAt.size() <= 40)) &&
+        data.materi is list && data.materi.size() <= 100 &&
+        (data.materi.size() == 0 || data.materi[0] is map) &&
+        data.kegiatan is list && data.kegiatan.size() <= 100 &&
+        (data.kegiatan.size() == 0 || data.kegiatan[0] is map) &&
+        data.labTasks is list && data.labTasks.size() <= 100 &&
+        (data.labTasks.size() == 0 || data.labTasks[0] is map) &&
+        data.folders is list && data.folders.size() <= 50 &&
+        (data.folders.size() == 0 || data.folders[0] is map) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSpecialPass(data) {
+      return data.keys().hasAll([
+          'groupId', 'ownerUid', 'namaPramukaKhusus', 'namaGudep', 'nomorGudep',
+          'kota', 'pengumumanJudul', 'pengumumanIsi', 'pengumumanExpiresAt',
+          'materi', 'kegiatan', 'labTasks', 'folders', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'groupId', 'ownerUid', 'namaPramukaKhusus', 'namaGudep', 'nomorGudep',
+          'kota', 'pengumumanJudul', 'pengumumanIsi', 'pengumumanExpiresAt',
+          'accessExpiresAt', 'materi', 'kegiatan', 'labTasks', 'folders',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.groupId) &&
+        isValidId(data.ownerUid) &&
+        data.namaPramukaKhusus is string && data.namaPramukaKhusus.size() >= 1 && data.namaPramukaKhusus.size() <= 160 &&
+        data.namaGudep is string && data.namaGudep.size() >= 1 && data.namaGudep.size() <= 160 &&
+        data.nomorGudep is string && data.nomorGudep.size() >= 1 && data.nomorGudep.size() <= 40 &&
+        data.kota is string && data.kota.size() >= 1 && data.kota.size() <= 120 &&
+        data.pengumumanJudul is string && data.pengumumanJudul.size() <= 200 &&
+        data.pengumumanIsi is string && data.pengumumanIsi.size() <= 2000 &&
+        data.pengumumanExpiresAt is string && data.pengumumanExpiresAt.size() <= 40 &&
+        (!('accessExpiresAt' in data) || (data.accessExpiresAt is string && data.accessExpiresAt.size() <= 40)) &&
+        data.materi is list && data.materi.size() <= 100 &&
+        (data.materi.size() == 0 || data.materi[0] is map) &&
+        data.kegiatan is list && data.kegiatan.size() <= 100 &&
+        (data.kegiatan.size() == 0 || data.kegiatan[0] is map) &&
+        data.labTasks is list && data.labTasks.size() <= 100 &&
+        (data.labTasks.size() == 0 || data.labTasks[0] is map) &&
+        data.folders is list && data.folders.size() <= 50 &&
+        (data.folders.size() == 0 || data.folders[0] is map) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGroupMember(data, groupId) {
+      return data.keys().hasAll(['uid', 'groupId', 'passHash', 'displayName', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'groupId', 'passHash', 'displayName', 'createdAt']) &&
+        isValidId(data.uid) && data.uid == request.auth.uid &&
+        data.groupId == groupId &&
+        isValidSha256Id(data.passHash) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidChatMessage(data, groupId) {
+      return data.keys().hasAll([
+          'id', 'groupId', 'senderUid', 'sender', 'senderLabel',
+          'kind', 'status', 'starred', 'downloaded', 'expiresAt', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'groupId', 'senderUid', 'sender', 'senderLabel', 'kind',
+          'text', 'attachmentName', 'attachmentSize', 'attachmentMime',
+          'attachmentInlineUrl', 'audioDurationSec', 'status',
+          'forwardedToPembina', 'starred', 'downloaded', 'expiresAt', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.groupId == groupId &&
+        isValidId(data.senderUid) &&
+        data.sender is string && data.sender in ['user', 'bot', 'pembina'] &&
+        data.senderLabel is string && data.senderLabel.size() >= 1 && data.senderLabel.size() <= 120 &&
+        data.kind is string && data.kind in ['text', 'image', 'audio', 'file'] &&
+        (!('text' in data) || (data.text is string && data.text.size() <= 4000)) &&
+        (!('attachmentName' in data) || (data.attachmentName is string && data.attachmentName.size() <= 200)) &&
+        (!('attachmentSize' in data) || data.attachmentSize is number) &&
+        (!('attachmentMime' in data) || (data.attachmentMime is string && data.attachmentMime.size() <= 120)) &&
+        (!('attachmentInlineUrl' in data) || (data.attachmentInlineUrl is string && data.attachmentInlineUrl.size() <= 250000)) &&
+        (!('audioDurationSec' in data) || data.audioDurationSec is number) &&
+        data.status is string && data.status in ['sent', 'read'] &&
+        (!('forwardedToPembina' in data) || data.forwardedToPembina is bool) &&
+        data.starred is bool &&
+        data.downloaded is bool &&
+        data.expiresAt is string && data.expiresAt.size() <= 40 &&
+        data.createdAt is timestamp;
+    }
+
+    // 4. Collection Rules
+    match /test/connection {
+      allow get: if isValidId('connection');
+      allow list, write: if false;
+    }
+
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list, write: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isEmailVerified() && isValidId(userId) && isOwner(userId) &&
+        isValidUserAccount(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isEmailVerified() && isValidId(userId) && (isOwner(userId) || isAdmin()) &&
+        isValidUserAccount(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'usernameKakak', 'email', 'tingkatan',
+          'asalSekolah', 'nomorGudep', 'regu', 'tahap', 'role', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /special_groups/{groupId} {
+      allow get: if isSignedIn() && isValidId(groupId) && (
+        isAdmin() ||
+        existing().ownerUid == request.auth.uid ||
+        isGroupMember(groupId)
+      );
+      allow list: if isSignedIn() && (isAdmin() || resource.data.ownerUid == request.auth.uid);
+      allow create: if isEmailVerified() && isValidId(groupId) &&
+        isValidSpecialGroup(incoming()) &&
+        incoming().id == groupId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || incoming().ownerUid == request.auth.uid);
+      allow update: if isEmailVerified() && isValidId(groupId) &&
+        isValidSpecialGroup(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (
+          existing().ownerUid == request.auth.uid &&
+          incoming().ownerUid == existing().ownerUid
+        )) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'ownerEmail', 'namaPramukaKhusus', 'namaGudep', 'nomorGudep', 'kota',
+          'pinAkses', 'passHash', 'pengumumanJudul', 'pengumumanIsi',
+          'pengumumanExpiresAt', 'accessExpiresAt', 'materi', 'kegiatan',
+          'labTasks', 'folders', 'updatedAt'
+        ]);
+      allow delete: if isEmailVerified() && isValidId(groupId) && (
+        isAdmin() || existing().ownerUid == request.auth.uid
+      );
+
+      match /members/{memberId} {
+        allow get: if isSignedIn() && isValidId(groupId) && isValidId(memberId) && (
+          isOwner(memberId) || isGroupOwner(groupId) || isAdmin()
+        );
+        allow list: if isSignedIn() && (
+          isAdmin() || isGroupOwner(groupId) || resource.data.uid == request.auth.uid
+        );
+        allow create: if isEmailVerified() && isValidId(groupId) && isValidId(memberId) &&
+          isOwner(memberId) &&
+          isValidGroupMember(incoming(), groupId) &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/special_passes/$(incoming().passHash)) &&
+          get(/databases/$(database)/documents/special_passes/$(incoming().passHash)).data.groupId == groupId;
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(groupId) && isValidId(memberId) && (
+          isOwner(memberId) || isGroupOwner(groupId) || isAdmin()
+        );
+      }
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(groupId) && isValidId(messageId) && (
+          isAdmin() || isGroupOwner(groupId) || isGroupMember(groupId)
+        );
+        allow list: if isSignedIn() && resource.data.groupId == groupId && (
+          isAdmin() || isGroupOwner(groupId) || isGroupMember(groupId)
+        );
+        allow create: if isEmailVerified() && isValidId(groupId) && isValidId(messageId) &&
+          isValidChatMessage(incoming(), groupId) &&
+          incoming().id == messageId &&
+          incoming().senderUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          (isAdmin() || isGroupOwner(groupId) || isGroupMember(groupId));
+        allow update: if isEmailVerified() && isValidId(groupId) && isValidId(messageId) &&
+          isValidChatMessage(incoming(), groupId) &&
+          incoming().id == existing().id &&
+          incoming().groupId == existing().groupId &&
+          incoming().senderUid == existing().senderUid &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            isAdmin() ||
+            isGroupOwner(groupId) ||
+            (isGroupMember(groupId) && incoming().diff(existing()).affectedKeys().hasOnly(['starred', 'downloaded', 'status']))
+          );
+        allow delete: if isSignedIn() && isValidId(groupId) && isValidId(messageId) && (
+          isAdmin() || isGroupOwner(groupId) || existing().senderUid == request.auth.uid
+        );
+      }
+    }
+
+    match /special_passes/{passHash} {
+      // Capability-gated single-doc lookup: only someone holding exact Nama Pramuka Khusus + Sandi
+      // knows the 64-hex SHA-256 passHash. Listing is completely disabled.
+      allow get: if isValidSha256Id(passHash);
+      allow list: if false;
+      allow create: if isEmailVerified() && isValidSha256Id(passHash) &&
+        isValidSpecialPass(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || incoming().ownerUid == request.auth.uid) &&
+        existsAfter(/databases/$(database)/documents/special_groups/$(incoming().groupId));
+      allow update: if isEmailVerified() && isValidSha256Id(passHash) &&
+        isValidSpecialPass(incoming()) &&
+        incoming().groupId == existing().groupId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (
+          existing().ownerUid == request.auth.uid &&
+          incoming().ownerUid == existing().ownerUid
+        )) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'namaPramukaKhusus', 'namaGudep', 'nomorGudep', 'kota',
+          'pengumumanJudul', 'pengumumanIsi', 'pengumumanExpiresAt',
+          'accessExpiresAt', 'materi', 'kegiatan', 'labTasks', 'folders', 'updatedAt'
+        ]);
+      allow delete: if isEmailVerified() && isValidSha256Id(passHash) && (
+        isAdmin() || existing().ownerUid == request.auth.uid
+      );
+    }
+  }
+}

@@ -47,7 +47,7 @@ interface SidebarMenuProps {
   onActivateInstitution: (
     namaPramukaKhusus: string,
     pinAkses: string
-  ) => AccessActivationResult;
+  ) => Promise<AccessActivationResult> | AccessActivationResult;
   onExitInstitution: () => void;
   onUpdateSettings: (updated: AppSettings) => void;
   onMarkNotificationsRead: () => void;
@@ -386,7 +386,7 @@ export function SidebarMenu({
                 Masuk Pramuka Khusus
               </h2>
               <p className="text-xs text-[#4E342E]/80 dark:text-[#D7C4B8] leading-relaxed">
-                Masukkan Nama Pramuka Khusus dan Pin Akses gugus depan Anda untuk membuka materi, agenda, chat, dan informasi khusus kelompok Anda.
+                Masukkan Nama Pramuka Khusus dan Pin Akses / Sandi dari Pembina Anda untuk membuka materi, agenda, chat, dan informasi kelompok tersebut dari perangkat dan wilayah mana saja.
               </p>
 
               {isInstitutionMode ? (

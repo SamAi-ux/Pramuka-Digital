@@ -443,6 +443,7 @@ export const INITIAL_INSTITUTION_CONFIG: InstitutionConfig = {
   pengumumanIsi:
     'Bawa peralatan P3K, tali pramuka 5 meter, dan buku SKU untuk latihan rutin hari Sabtu pukul 14.30 WIB.',
   pengumumanExpiresAt: createFutureIsoTimestamp(24),
+  accessExpiresAt: createFutureIsoTimestamp(24 * 365),
   materi: [
     {
       id: 'inst-mat-1',
@@ -538,6 +539,7 @@ export const INITIAL_INSTITUTIONS: InstitutionConfig[] = [
     pengumumanIsi:
       'Persiapkan perlengkapan navigasi kompas dan laporan giat bakti untuk musyawarah Ambalan hari Minggu.',
     pengumumanExpiresAt: createFutureIsoTimestamp(24),
+    accessExpiresAt: createFutureIsoTimestamp(24 * 365),
     materi: [
       {
         id: 'inst-elang-mat-1',

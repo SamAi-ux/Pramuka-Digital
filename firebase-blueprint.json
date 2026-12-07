@@ -1,0 +1,364 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Profil pengguna Pramuka Digital yang tersinkronisasi per akun Firebase Auth.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "usernameKakak": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "tingkatan": {
+          "type": "string",
+          "enum": ["Siaga", "Penggalang", "Penegak", "Pandega", "Pembina Damping", "Pembina"]
+        },
+        "asalSekolah": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "nomorGudep": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "regu": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "tahap": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "role": {
+          "type": "string",
+          "enum": ["anggota", "pembina"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "name", "email", "tingkatan", "role", "createdAt", "updatedAt"]
+    },
+    "SpecialGroup": {
+      "title": "SpecialGroup",
+      "description": "Lingkungan Pramuka Khusus per Gugus Depan atau kelompok binaan yang dikelola Pembina.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "namaPramukaKhusus": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "namaGudep": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "nomorGudep": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "kota": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "pinAkses": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "passHash": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "pengumumanJudul": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "pengumumanIsi": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "pengumumanExpiresAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "accessExpiresAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "materi": {
+          "type": "array"
+        },
+        "kegiatan": {
+          "type": "array"
+        },
+        "labTasks": {
+          "type": "array"
+        },
+        "folders": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "namaPramukaKhusus",
+        "namaGudep",
+        "nomorGudep",
+        "kota",
+        "pinAkses",
+        "passHash",
+        "pengumumanJudul",
+        "pengumumanIsi",
+        "pengumumanExpiresAt",
+        "materi",
+        "kegiatan",
+        "labTasks",
+        "folders",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SpecialAccessPass": {
+      "title": "SpecialAccessPass",
+      "description": "Dokumen akses berkemampuan khusus (kunci SHA-256 dari Nama Pramuka Khusus + Sandi) untuk verifikasi lintas perangkat dan wilayah.",
+      "type": "object",
+      "properties": {
+        "groupId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "namaPramukaKhusus": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "namaGudep": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "nomorGudep": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "kota": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "pengumumanJudul": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "pengumumanIsi": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "pengumumanExpiresAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "accessExpiresAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "materi": {
+          "type": "array"
+        },
+        "kegiatan": {
+          "type": "array"
+        },
+        "labTasks": {
+          "type": "array"
+        },
+        "folders": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "groupId",
+        "ownerUid",
+        "namaPramukaKhusus",
+        "namaGudep",
+        "nomorGudep",
+        "kota",
+        "pengumumanJudul",
+        "pengumumanIsi",
+        "pengumumanExpiresAt",
+        "materi",
+        "kegiatan",
+        "labTasks",
+        "folders",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GroupMember": {
+      "title": "GroupMember",
+      "description": "Keanggotaan user pada suatu kelompok Pramuka Khusus yang telah diverifikasi dengan passHash.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "groupId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "passHash": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "groupId", "passHash", "displayName", "createdAt"]
+    },
+    "GroupChatMessage": {
+      "title": "GroupChatMessage",
+      "description": "Pesan live chat di dalam kelompok Pramuka Khusus tertentu.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "groupId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sender": {
+          "type": "string",
+          "enum": ["user", "bot", "pembina"]
+        },
+        "senderLabel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["text", "image", "audio", "file"]
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "attachmentName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "status": {
+          "type": "string",
+          "enum": ["sent", "read"]
+        },
+        "starred": {
+          "type": "boolean"
+        },
+        "downloaded": {
+          "type": "boolean"
+        },
+        "expiresAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "groupId", "senderUid", "sender", "senderLabel", "kind", "status", "starred", "downloaded", "expiresAt", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Profil akun pengguna Pramuka Digital."
+    },
+    "/special_groups/{groupId}": {
+      "schema": { "$ref": "#/entities/SpecialGroup" },
+      "description": "Data lengkap lingkungan Pramuka Khusus milik Pembina."
+    },
+    "/special_groups/{groupId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/GroupMember" },
+      "description": "Daftar anggota terverifikasi yang bergabung ke Pramuka Khusus."
+    },
+    "/special_groups/{groupId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/GroupChatMessage" },
+      "description": "Riwayat pesan live chat per Pramuka Khusus."
+    },
+    "/special_passes/{passHash}": {
+      "schema": { "$ref": "#/entities/SpecialAccessPass" },
+      "description": "Kunci akses SHA-256 (Nama + Sandi) agar user dari perangkat dan wilayah mana pun dapat mengakses Pramuka Khusus yang valid."
+    }
+  }
+}

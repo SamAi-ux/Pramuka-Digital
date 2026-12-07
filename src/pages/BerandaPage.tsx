@@ -231,7 +231,7 @@ export function BerandaPage({
       )}
 
       {/* 1. Kartu Pengumuman / Tugas Khusus Pembina (Hanya muncul pada Pramuka Khusus & sebelum kadaluarsa) */}
-      {isInstitutionMode && (
+      {isInstitutionMode && (remainingSeconds === null || remainingSeconds > 0) && (
         <section
           aria-labelledby="pembina-announcement-title"
           className="rounded-2xl bg-[#FFFDF8] dark:bg-[#2A1914] text-[#4E342E] dark:text-[#FAF8F5] border border-[#F59E0B]/45 dark:border-[#991B1B] p-4 sm:p-5 space-y-3 shadow-sm"

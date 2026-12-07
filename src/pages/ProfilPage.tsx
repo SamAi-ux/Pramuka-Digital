@@ -38,7 +38,7 @@ interface ProfilPageProps {
   onActivateInstitution: (
     namaPramukaKhusus: string,
     pinAkses: string
-  ) => AccessActivationResult;
+  ) => Promise<AccessActivationResult> | AccessActivationResult;
   onExitInstitution: () => void;
   onLogout: () => void;
 }
@@ -511,7 +511,7 @@ export function ProfilPage({
                     Akses Pramuka Khusus
                   </h2>
                   <p className="text-xs text-cokelat/75 dark:text-[#D7C4B8]">
-                    Masukkan Nama Pramuka Khusus dan Pin Akses untuk masuk ke lingkungan gugus depan Anda (materi, agenda, chat, dan informasi khusus kelompok).
+                    Masukkan Nama Pramuka Khusus dan Pin Akses / Sandi untuk masuk ke lingkungan kelompok tersebut dari perangkat, lembaga, maupun wilayah mana saja.
                   </p>
                 </div>
 

@@ -185,6 +185,8 @@ export interface NotificationItem {
 
 export interface InstitutionConfig {
   id: string;
+  ownerUid?: string;
+  passHash?: string;
   namaPramukaKhusus: string;
   namaGudep: string;
   nomorGudep: string;
@@ -193,6 +195,7 @@ export interface InstitutionConfig {
   pengumumanJudul: string;
   pengumumanIsi: string;
   pengumumanExpiresAt: string;
+  accessExpiresAt?: string;
   materi: MateriItem[];
   kegiatan: KegiatanItem[];
   labTasks: LabTaskItem[];

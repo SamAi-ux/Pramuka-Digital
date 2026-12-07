@@ -1,3 +1,4 @@
+import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BottomNav } from './components/BottomNav';
 import { FloatingLiveChat } from './components/FloatingLiveChat';
@@ -20,6 +21,7 @@ import {
   INITIAL_USER_PROFILE,
   isPembinaTingkatan,
 } from './data/initialData';
+import { auth } from './firebase';
 import {
   AdminDashboardPage,
   AdminSectionTab,
@@ -59,7 +61,20 @@ import {
   pruneExpiredChatMessages,
 } from './utils/chatBot';
 import {
+  BOOTSTRAPPED_ADMIN_EMAIL,
+  fetchOwnedOrAdminGroupsFromCloud,
+  sendGroupChatMessageToCloud,
+  signInWithGoogleFirebase,
+  signOutFirebase,
+  subscribeGroupChatMessages,
+  syncSpecialGroupToCloud,
+  syncUserAccountToCloud,
+  verifyAndFetchSpecialGroupFromCloud,
+} from './utils/cloudSync';
+import {
+  computePassHash,
   getInstitutionRemainingSeconds,
+  isInstitutionAccessActive,
   validateInstitutionAccess,
 } from './utils/institutionAuth';
 
@@ -151,6 +166,10 @@ function loadInitialInstitutions(): InstitutionConfig[] {
       const def = INITIAL_INSTITUTIONS.find((d) => d.id === inst.id);
       return {
         ...inst,
+        accessExpiresAt:
+          inst.accessExpiresAt ||
+          def?.accessExpiresAt ||
+          createFutureIsoTimestamp(24 * 365),
         materi: mergeWithDefaults(inst.materi || [], def?.materi || [], deleted),
         kegiatan: mergeWithDefaults(inst.kegiatan || [], def?.kegiatan || [], deleted),
         labTasks: mergeWithDefaults(inst.labTasks || [], def?.labTasks || [], deleted),
@@ -174,6 +193,8 @@ function loadInitialInstitutions(): InstitutionConfig[] {
         legacySingle.pengumumanIsi || INITIAL_INSTITUTION_CONFIG.pengumumanIsi,
       pengumumanExpiresAt:
         legacySingle.pengumumanExpiresAt || createFutureIsoTimestamp(24),
+      accessExpiresAt:
+        legacySingle.accessExpiresAt || createFutureIsoTimestamp(24 * 365),
       materi: mergeWithDefaults(
         (legacySingle.materi || []).filter((m) => !GENERAL_DEFAULT_IDS.has(m.id)),
         INITIAL_INSTITUTION_CONFIG.materi,
@@ -210,6 +231,8 @@ export default function App() {
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [storageNotice, setStorageNotice] = useState('');
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
+  const [isCloudSyncing, setIsCloudSyncing] = useState(false);
 
   const [deletedContentIds, setDeletedContentIds] = useState<string[]>(() =>
     loadFromStorage<string[]>(STORAGE_KEYS.deletedContent, [])
@@ -442,12 +465,93 @@ export default function App() {
     saveToStorage(STORAGE_KEYS.chat, chatMessages);
   }, [chatMessages]);
 
-  // Timer otomatis mengakhiri Tampilan Khusus & Kartu Pembina setelah batas waktu berakhir
+  // Pantau status autentikasi Firebase dan sinkronkan grup milik Pembina / Admin
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (fbUser) => {
+      setFirebaseUser(fbUser);
+    });
+    return () => unsub();
+  }, []);
+
+  const hasSyncedCloudOnLoginRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!firebaseUser || !firebaseUser.emailVerified) {
+      hasSyncedCloudOnLoginRef.current = null;
+      return;
+    }
+    if (hasSyncedCloudOnLoginRef.current === firebaseUser.uid) return;
+    hasSyncedCloudOnLoginRef.current = firebaseUser.uid;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        setIsCloudSyncing(true);
+        const { institutions: cloudInsts, folders: cloudFolders } =
+          await fetchOwnedOrAdminGroupsFromCloud(firebaseUser);
+
+        if (cancelled) return;
+
+        if (cloudInsts.length > 0) {
+          setInstitutions((prev) => {
+            const byId = new Map<string, InstitutionConfig>();
+            for (const item of prev) byId.set(item.id, item);
+            for (const c of cloudInsts) byId.set(c.id, c);
+            return Array.from(byId.values());
+          });
+        } else if (firebaseUser.email === BOOTSTRAPPED_ADMIN_EMAIL) {
+          // Seed satu kali grup bawaan untuk admin agar user lintas HP juga bisa mengujinya dari cloud
+          for (const defInst of INITIAL_INSTITUTIONS) {
+            const defFolders = INITIAL_MATERI_FOLDERS.filter(
+              (f) => f.institutionId === defInst.id
+            );
+            await syncSpecialGroupToCloud(defInst, defFolders, firebaseUser);
+          }
+        }
+
+        if (cloudFolders.length > 0) {
+          setMateriFolders((prev) => {
+            const byId = new Map<string, MateriFolder>();
+            for (const f of prev) byId.set(f.id, f);
+            for (const cf of cloudFolders) byId.set(cf.id, cf);
+            return Array.from(byId.values());
+          });
+        }
+      } catch (err) {
+        console.warn('Sinkronisasi awal grup cloud dilewati:', err);
+      } finally {
+        if (!cancelled) setIsCloudSyncing(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [firebaseUser]);
+
+  // Sinkronisasi Live Chat cloud per grup jika user terautentikasi Firebase
+  useEffect(() => {
+    const accessOk = isInstitutionAccessActive(activeInstitution);
+    if (!isInstitutionMode || !accessOk || !firebaseUser) return;
+    const unsub = subscribeGroupChatMessages(activeInstitution.id, (cloudMsgs) => {
+      if (cloudMsgs.length === 0) return;
+      setChatMessages((prev) => {
+        const others = prev.filter((m) => m.institutionId !== activeInstitution.id);
+        const localForGroup = prev.filter((m) => m.institutionId === activeInstitution.id);
+        const byId = new Map<string, ChatMessage>();
+        for (const lm of localForGroup) byId.set(lm.id, lm);
+        for (const cm of cloudMsgs) byId.set(cm.id, cm);
+        return [...others, ...Array.from(byId.values())];
+      });
+    });
+    return () => unsub();
+  }, [isInstitutionMode, activeInstitution, firebaseUser]);
+
+  // Timer otomatis mengakhiri tampilan jika masa berlaku akses habis & hitung mundur pengumuman
   useEffect(() => {
     const syncExpiry = () => {
       const secs = getInstitutionRemainingSeconds(activeInstitution.pengumumanExpiresAt);
       setRemainingSeconds(secs);
-      if (isInstitutionMode && secs <= 0) {
+      if (isInstitutionMode && !isInstitutionAccessActive(activeInstitution)) {
         setIsInstitutionMode(false);
       }
     };
@@ -457,7 +561,11 @@ export default function App() {
 
     const timer = window.setInterval(syncExpiry, 1000);
     return () => window.clearInterval(timer);
-  }, [isInstitutionMode, activeInstitution.pengumumanExpiresAt]);
+  }, [
+    isInstitutionMode,
+    activeInstitution.pengumumanExpiresAt,
+    activeInstitution.accessExpiresAt,
+  ]);
 
   // Sinkronisasi tombol Kembali browser / perangkat mobile (Android Back Button)
   const navDepthRef = useRef(0);
@@ -534,7 +642,8 @@ export default function App() {
   ]);
 
   const isPembina = isPembinaTingkatan(user.tingkatan);
-  const effectiveInstitutionMode = isInstitutionMode && remainingSeconds > 0;
+  const effectiveInstitutionMode =
+    isInstitutionMode && isInstitutionAccessActive(activeInstitution);
 
   // Isolasi penuh: anggota Pramuka Khusus HANYA melihat data milik gugus depannya
   const activeMateriList = effectiveInstitutionMode
@@ -741,23 +850,67 @@ export default function App() {
     }
   };
 
+  const syncInstitutionRecordToCloud = useCallback(
+    async (
+      targetInst: InstitutionConfig,
+      foldersSnapshot: MateriFolder[],
+      previousPassHash?: string
+    ) => {
+      const fbUser = auth.currentUser;
+      if (!fbUser || !fbUser.emailVerified) return;
+      const scopedFolders = foldersSnapshot.filter(
+        (f) => f.institutionId === targetInst.id
+      );
+      try {
+        const nextHash = await syncSpecialGroupToCloud(
+          targetInst,
+          scopedFolders,
+          fbUser,
+          previousPassHash
+        );
+        setInstitutions((prev) =>
+          prev.map((inst) =>
+            inst.id === targetInst.id ? { ...inst, passHash: nextHash } : inst
+          )
+        );
+      } catch (err) {
+        console.warn('Gagal menyinkronkan Pramuka Khusus ke cloud:', err);
+      }
+    },
+    []
+  );
+
   const handleUpdateInstitution = (updated: InstitutionConfig) => {
+    const prevInst = institutions.find((i) => i.id === updated.id);
+    const prevPassHash =
+      prevInst?.passHash ||
+      (prevInst ? computePassHash(prevInst.namaPramukaKhusus, prevInst.pinAkses) : undefined);
+
+    const nextPassHash = computePassHash(updated.namaPramukaKhusus, updated.pinAkses);
+    const nextInst: InstitutionConfig = {
+      ...updated,
+      passHash: nextPassHash,
+    };
+
     setInstitutions((prev) =>
-      prev.map((inst) => (inst.id === updated.id ? updated : inst))
+      prev.map((inst) => (inst.id === nextInst.id ? nextInst : inst))
     );
-    if (updated.id === activeInstitution.id) {
+    if (nextInst.id === activeInstitution.id) {
       setGudep({
-        nomorGudep: updated.nomorGudep,
-        namaPangkalan: updated.namaGudep,
-        kota: updated.kota,
+        nomorGudep: nextInst.nomorGudep,
+        namaPangkalan: nextInst.namaGudep,
+        kota: nextInst.kota,
       });
     }
+    void syncInstitutionRecordToCloud(nextInst, materiFolders, prevPassHash);
   };
 
   const handleCreateInstitution = (payload: CreateInstitutionPayload) => {
     const newId = `inst-${Date.now()}`;
     const newInst: InstitutionConfig = {
       id: newId,
+      ownerUid: firebaseUser?.uid,
+      passHash: computePassHash(payload.namaPramukaKhusus, payload.pinAkses),
       namaPramukaKhusus: payload.namaPramukaKhusus,
       namaGudep: payload.namaGudep,
       nomorGudep: payload.nomorGudep,
@@ -766,6 +919,7 @@ export default function App() {
       pengumumanJudul: `Pengumuman Pembina ${payload.namaPramukaKhusus}`,
       pengumumanIsi: `Selamat datang di ruang khusus ${payload.namaPramukaKhusus}. Pantau materi, agenda, dan tugas kelompok di sini.`,
       pengumumanExpiresAt: createFutureIsoTimestamp(24),
+      accessExpiresAt: createFutureIsoTimestamp(24 * 365),
       materi: [],
       kegiatan: [],
       labTasks: [],
@@ -776,6 +930,58 @@ export default function App() {
       ...prev,
       ...createInitialPembinaChatMessages(newInst),
     ]);
+    void syncInstitutionRecordToCloud(newInst, materiFolders);
+  };
+
+  const handleConnectCloudGoogle = async () => {
+    try {
+      setIsCloudSyncing(true);
+      const fbUser = await signInWithGoogleFirebase();
+      await syncUserAccountToCloud(fbUser, {
+        ...user,
+        email: fbUser.email || user.email,
+      });
+      for (const inst of institutions) {
+        const scopedFolders = materiFolders.filter((f) => f.institutionId === inst.id);
+        await syncSpecialGroupToCloud(inst, scopedFolders, fbUser);
+      }
+      showTempAdminNotice(
+        'Akun Google terhubung dan seluruh grup Pramuka Khusus berhasil disinkronkan ke cloud.'
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.includes('popup-closed-by-user')) {
+        showTempAdminNotice('Koneksi Google dibatalkan.');
+      } else {
+        showTempAdminNotice(
+          'Gagal menghubungkan Akun Google. Pastikan pop-up browser diizinkan.'
+        );
+      }
+    } finally {
+      setIsCloudSyncing(false);
+    }
+  };
+
+  const handleManualSyncCloud = async () => {
+    const fbUser = auth.currentUser;
+    if (!fbUser || !fbUser.emailVerified) {
+      await handleConnectCloudGoogle();
+      return;
+    }
+    try {
+      setIsCloudSyncing(true);
+      for (const inst of institutions) {
+        const scopedFolders = materiFolders.filter((f) => f.institutionId === inst.id);
+        await syncSpecialGroupToCloud(inst, scopedFolders, fbUser);
+      }
+      showTempAdminNotice(
+        'Semua data Pramuka Khusus & Sandi berhasil disinkronkan ke cloud untuk semua HP anggota.'
+      );
+    } catch {
+      showTempAdminNotice('Gagal menyinkronkan ke cloud. Periksa koneksi internet.');
+    } finally {
+      setIsCloudSyncing(false);
+    }
   };
 
   const showTempAdminNotice = useCallback((msg: string) => {
@@ -784,30 +990,41 @@ export default function App() {
   }, []);
 
   const handleCreateFolder = (name: string, description?: string) => {
+    const targetInstId =
+      adminManagedScope === 'umum' ? null : adminManagedInstitution.id;
     const folder: MateriFolder = {
       id: `folder-${Date.now()}`,
       name,
       description: description || undefined,
-      institutionId:
-        adminManagedScope === 'umum' ? null : adminManagedInstitution.id,
+      institutionId: targetInstId,
       createdAt: new Date().toISOString(),
     };
-    setMateriFolders((prev) => [...prev, folder]);
+    const nextFolders = [...materiFolders, folder];
+    setMateriFolders(nextFolders);
+    if (targetInstId) {
+      void syncInstitutionRecordToCloud(adminManagedInstitution, nextFolders);
+    }
   };
 
   const handleDeleteFolder = (folderId: string) => {
-    setMateriFolders((prev) => prev.filter((f) => f.id !== folderId));
+    const nextFolders = materiFolders.filter((f) => f.id !== folderId);
+    setMateriFolders(nextFolders);
     setMateriList((prev) =>
       prev.map((m) => (m.folderId === folderId ? { ...m, folderId: null } : m))
     );
-    setInstitutions((prev) =>
-      prev.map((inst) => ({
+    setInstitutions((prev) => {
+      const nextList = prev.map((inst) => ({
         ...inst,
         materi: inst.materi.map((m) =>
           m.folderId === folderId ? { ...m, folderId: null } : m
         ),
-      }))
-    );
+      }));
+      const changed = nextList.find((inst) => inst.id === adminManagedInstitution.id);
+      if (adminManagedScope !== 'umum' && changed) {
+        void syncInstitutionRecordToCloud(changed, nextFolders);
+      }
+      return nextList;
+    });
   };
 
   const handlePublishMateri = (id: string) => {
@@ -821,8 +1038,8 @@ export default function App() {
       return;
     }
     const targetInstId = adminManagedInstitution.id;
-    setInstitutions((prev) =>
-      prev.map((inst) =>
+    setInstitutions((prev) => {
+      const nextList = prev.map((inst) =>
         inst.id === targetInstId
           ? {
               ...inst,
@@ -831,8 +1048,11 @@ export default function App() {
               ),
             }
           : inst
-      )
-    );
+      );
+      const updated = nextList.find((inst) => inst.id === targetInstId);
+      if (updated) void syncInstitutionRecordToCloud(updated, materiFolders);
+      return nextList;
+    });
   };
 
   // Simpan konten dari ContentEditorPage khusus ke lingkup yang sedang dikelola (Umum atau Gugus Depan terpilih)
@@ -854,8 +1074,8 @@ export default function App() {
             )
           );
         } else {
-          setInstitutions((prev) =>
-            prev.map((inst) =>
+          setInstitutions((prev) => {
+            const nextList = prev.map((inst) =>
               inst.id === targetInstId
                 ? {
                     ...inst,
@@ -866,8 +1086,11 @@ export default function App() {
                     ),
                   }
                 : inst
-            )
-          );
+            );
+            const updated = nextList.find((inst) => inst.id === targetInstId);
+            if (updated) void syncInstitutionRecordToCloud(updated, materiFolders);
+            return nextList;
+          });
         }
         showTempAdminNotice(
           isDraftPreview
@@ -885,13 +1108,16 @@ export default function App() {
         if (isUmumScope) {
           setMateriList((prev) => [newItem, ...prev]);
         } else {
-          setInstitutions((prev) =>
-            prev.map((inst) =>
+          setInstitutions((prev) => {
+            const nextList = prev.map((inst) =>
               inst.id === targetInstId
                 ? { ...inst, materi: [newItem, ...inst.materi] }
                 : inst
-            )
-          );
+            );
+            const updated = nextList.find((inst) => inst.id === targetInstId);
+            if (updated) void syncInstitutionRecordToCloud(updated, materiFolders);
+            return nextList;
+          });
         }
         showTempAdminNotice(
           isDraftPreview
@@ -913,8 +1139,8 @@ export default function App() {
             prev.map((k) => (k.id === targetId ? { ...k, ...data } : k))
           );
         } else {
-          setInstitutions((prev) =>
-            prev.map((inst) =>
+          setInstitutions((prev) => {
+            const nextList = prev.map((inst) =>
               inst.id === targetInstId
                 ? {
                     ...inst,
@@ -923,8 +1149,11 @@ export default function App() {
                     ),
                   }
                 : inst
-            )
-          );
+            );
+            const updated = nextList.find((inst) => inst.id === targetInstId);
+            if (updated) void syncInstitutionRecordToCloud(updated, materiFolders);
+            return nextList;
+          });
         }
         showTempAdminNotice(`Kegiatan "${data.title}" berhasil diperbarui.`);
       } else {
@@ -936,13 +1165,16 @@ export default function App() {
         if (isUmumScope) {
           setKegiatanList((prev) => [newItem, ...prev]);
         } else {
-          setInstitutions((prev) =>
-            prev.map((inst) =>
+          setInstitutions((prev) => {
+            const nextList = prev.map((inst) =>
               inst.id === targetInstId
                 ? { ...inst, kegiatan: [newItem, ...inst.kegiatan] }
                 : inst
-            )
-          );
+            );
+            const updated = nextList.find((inst) => inst.id === targetInstId);
+            if (updated) void syncInstitutionRecordToCloud(updated, materiFolders);
+            return nextList;
+          });
         }
         showTempAdminNotice(`Kegiatan baru "${data.title}" berhasil ditambahkan.`);
       }
@@ -960,8 +1192,8 @@ export default function App() {
             prev.map((t) => (t.id === targetId ? { ...t, ...data } : t))
           );
         } else {
-          setInstitutions((prev) =>
-            prev.map((inst) =>
+          setInstitutions((prev) => {
+            const nextList = prev.map((inst) =>
               inst.id === targetInstId
                 ? {
                     ...inst,
@@ -970,8 +1202,11 @@ export default function App() {
                     ),
                   }
                 : inst
-            )
-          );
+            );
+            const updated = nextList.find((inst) => inst.id === targetInstId);
+            if (updated) void syncInstitutionRecordToCloud(updated, materiFolders);
+            return nextList;
+          });
         }
         showTempAdminNotice(`Tugas Lab "${data.title}" berhasil diperbarui.`);
       } else {
@@ -983,13 +1218,16 @@ export default function App() {
         if (isUmumScope) {
           setLabTasks((prev) => [newItem, ...prev]);
         } else {
-          setInstitutions((prev) =>
-            prev.map((inst) =>
+          setInstitutions((prev) => {
+            const nextList = prev.map((inst) =>
               inst.id === targetInstId
                 ? { ...inst, labTasks: [newItem, ...inst.labTasks] }
                 : inst
-            )
-          );
+            );
+            const updated = nextList.find((inst) => inst.id === targetInstId);
+            if (updated) void syncInstitutionRecordToCloud(updated, materiFolders);
+            return nextList;
+          });
         }
         showTempAdminNotice(`Tugas Lab baru "${data.title}" berhasil ditambahkan.`);
       }
@@ -1007,39 +1245,48 @@ export default function App() {
       if (isUmumScope) {
         setMateriList((prev) => prev.filter((m) => m.id !== id));
       } else {
-        setInstitutions((prev) =>
-          prev.map((inst) =>
+        setInstitutions((prev) => {
+          const nextList = prev.map((inst) =>
             inst.id === targetInstId
               ? { ...inst, materi: inst.materi.filter((m) => m.id !== id) }
               : inst
-          )
-        );
+          );
+          const updated = nextList.find((inst) => inst.id === targetInstId);
+          if (updated) void syncInstitutionRecordToCloud(updated, materiFolders);
+          return nextList;
+        });
       }
       if (selectedMateriId === id) setSelectedMateriId(null);
     } else if (moduleType === 'kegiatan') {
       if (isUmumScope) {
         setKegiatanList((prev) => prev.filter((k) => k.id !== id));
       } else {
-        setInstitutions((prev) =>
-          prev.map((inst) =>
+        setInstitutions((prev) => {
+          const nextList = prev.map((inst) =>
             inst.id === targetInstId
               ? { ...inst, kegiatan: inst.kegiatan.filter((k) => k.id !== id) }
               : inst
-          )
-        );
+          );
+          const updated = nextList.find((inst) => inst.id === targetInstId);
+          if (updated) void syncInstitutionRecordToCloud(updated, materiFolders);
+          return nextList;
+        });
       }
       if (selectedKegiatanId === id) setSelectedKegiatanId(null);
     } else if (moduleType === 'lab') {
       if (isUmumScope) {
         setLabTasks((prev) => prev.filter((t) => t.id !== id));
       } else {
-        setInstitutions((prev) =>
-          prev.map((inst) =>
+        setInstitutions((prev) => {
+          const nextList = prev.map((inst) =>
             inst.id === targetInstId
               ? { ...inst, labTasks: inst.labTasks.filter((t) => t.id !== id) }
               : inst
-          )
-        );
+          );
+          const updated = nextList.find((inst) => inst.id === targetInstId);
+          if (updated) void syncInstitutionRecordToCloud(updated, materiFolders);
+          return nextList;
+        });
       }
       if (labView.mode === 'task' && labView.taskId === id) {
         setLabView({ mode: 'grid' });
@@ -1047,12 +1294,40 @@ export default function App() {
     }
   };
 
-  const handleActivateInstitution = (
+  const handleActivateInstitution = async (
     namaPramukaKhusus: string,
     pinAkses: string
-  ): AccessActivationResult => {
+  ): Promise<AccessActivationResult> => {
+    let mergedInstitutions = institutions;
+
+    try {
+      const cloudMatch = await verifyAndFetchSpecialGroupFromCloud(
+        namaPramukaKhusus,
+        pinAkses,
+        user.usernameKakak || user.name
+      );
+      if (cloudMatch) {
+        const cloudInst = cloudMatch.institution;
+        mergedInstitutions = [
+          cloudInst,
+          ...institutions.filter((i) => i.id !== cloudInst.id),
+        ];
+        setInstitutions(mergedInstitutions);
+        if (cloudMatch.folders.length > 0) {
+          setMateriFolders((prev) => {
+            const byId = new Map<string, MateriFolder>();
+            for (const f of prev) byId.set(f.id, f);
+            for (const cf of cloudMatch.folders) byId.set(cf.id, cf);
+            return Array.from(byId.values());
+          });
+        }
+      }
+    } catch (err) {
+      console.warn('Pengecekan cloud Pramuka Khusus beralih ke cache lokal:', err);
+    }
+
     const check = validateInstitutionAccess(
-      institutions,
+      mergedInstitutions,
       namaPramukaKhusus,
       pinAkses
     );
@@ -1100,9 +1375,14 @@ export default function App() {
         namaPangkalan: nextUser.asalSekolah || prev.namaPangkalan,
       }));
     }
+    const fbUser = auth.currentUser;
+    if (fbUser && fbUser.emailVerified) {
+      void syncUserAccountToCloud(fbUser, nextUser);
+    }
   };
 
   const handleLogout = () => {
+    void signOutFirebase().catch(() => {});
     setAuthSession((prev) => ({
       ...prev,
       isLoggedIn: false,
@@ -1246,6 +1526,11 @@ export default function App() {
                 folders={adminScopedFolders}
                 activeSection={adminSectionTab}
                 externalNotice={adminNotice}
+                cloudConnected={Boolean(firebaseUser && firebaseUser.emailVerified)}
+                cloudUserEmail={firebaseUser?.email}
+                isCloudSyncing={isCloudSyncing}
+                onConnectCloudGoogle={handleConnectCloudGoogle}
+                onManualSyncCloud={handleManualSyncCloud}
                 onChangeSection={setAdminSectionTab}
                 onChangeManagedScope={setAdminManagedScope}
                 onUpdateInstitution={handleUpdateInstitution}
@@ -1291,7 +1576,21 @@ export default function App() {
           kegiatanList={activeKegiatanList}
           materiList={activeMateriList}
           messages={chatMessages}
-          onChangeMessages={setChatMessages}
+          onChangeMessages={(updater) => {
+            setChatMessages((prev) => {
+              const next = updater(prev);
+              if (auth.currentUser && auth.currentUser.emailVerified && next.length > prev.length) {
+                const prevIds = new Set(prev.map((m) => m.id));
+                const added = next.filter(
+                  (m) => !prevIds.has(m.id) && m.institutionId === activeInstitution.id
+                );
+                for (const msg of added) {
+                  void sendGroupChatMessageToCloud(activeInstitution.id, msg).catch(() => {});
+                }
+              }
+              return next;
+            });
+          }}
         />
       )}
 

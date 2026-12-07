@@ -8,6 +8,7 @@ import {
   TINGKATAN_OPTIONS,
 } from '../data/initialData';
 import { AuthSession, LoginMethod, TingkatanKey, UserProfile } from '../types/scout';
+import { signInWithGoogleFirebase } from '../utils/cloudSync';
 
 interface LoginPageProps {
   initialSession: AuthSession;
@@ -24,13 +25,13 @@ export function LoginPage({
     initialSession.isLoggedIn && !initialSession.hasCompletedBiodata ? 'biodata' : 'login'
   );
   const [loginMethod, setLoginMethod] = useState<LoginMethod>(initialSession.loginMethod);
-  const [showGoogleBox, setShowGoogleBox] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
   // Login Google quick fields
   const [googleEmail, setGoogleEmail] = useState(
-    initialSession.email || initialUser.email || 'arya.pratama@gmail.com'
+    initialSession.email || initialUser.email || ''
   );
-  const [googleName, setGoogleName] = useState(initialUser.name || 'Arya Pratama');
+  const [googleName, setGoogleName] = useState(initialUser.name || '');
 
   // Login Manual fields
   const [manualNickname, setManualNickname] = useState(
@@ -56,19 +57,33 @@ export function LoginPage({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const isPembina = isPembinaTingkatan(tingkatan);
 
-  const handleGoogleProceed = (e: FormEvent) => {
-    e.preventDefault();
-    if (!googleEmail.trim() || !googleEmail.includes('@')) {
-      setLoginError('Masukkan alamat email Google yang valid.');
-      return;
-    }
+  const handleFirebaseGoogleLogin = async () => {
     setLoginError('');
-    setLoginMethod('google');
-    if (googleName.trim()) {
-      setFullName(googleName.trim());
-      setPembinaNickname(stripKakakPrefix(googleName.trim().split(' ')[0] || 'Pramuka'));
+    setIsGoogleLoading(true);
+    try {
+      const fbUser = await signInWithGoogleFirebase();
+      const email = fbUser.email || googleEmail || '';
+      const displayName = fbUser.displayName || googleName || '';
+      setGoogleEmail(email);
+      setGoogleName(displayName);
+      setLoginMethod('google');
+      if (displayName.trim()) {
+        setFullName(displayName.trim());
+        setPembinaNickname(stripKakakPrefix(displayName.trim().split(' ')[0] || 'Pramuka'));
+      }
+      setStep('biodata');
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      if (msg.includes('popup-closed-by-user')) {
+        setLoginError('Login Google dibatalkan. Silakan coba lagi atau gunakan Login Manual.');
+      } else if (msg.includes('popup-blocked')) {
+        setLoginError('Pop-up login diblokir oleh browser HP. Izinkan pop-up atau gunakan Login Manual di bawah.');
+      } else {
+        setLoginError('Gagal terhubung ke Google Sign-In. Periksa koneksi internet atau gunakan Login Manual di bawah.');
+      }
+    } finally {
+      setIsGoogleLoading(false);
     }
-    setStep('biodata');
   };
 
   const handleManualLogin = (e: FormEvent) => {
@@ -187,15 +202,13 @@ export function LoginPage({
 
         {step === 'login' ? (
           <div className="rounded-2xl bg-white dark:bg-[#241B18] border border-khaki/30 dark:border-[#3E2D26] p-5 space-y-5">
-            {/* Metode 1: Login Google */}
-            <div className="space-y-3">
+            {/* Metode 1: Login Google (Firebase Auth) */}
+            <div className="space-y-2">
               <button
                 type="button"
-                onClick={() => {
-                  setLoginError('');
-                  setShowGoogleBox((prev) => !prev);
-                }}
-                className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] hover:border-cokelat/50 text-cokelat dark:text-[#F5EFE8] font-semibold text-sm flex items-center justify-center gap-2.5 transition-colors"
+                disabled={isGoogleLoading}
+                onClick={handleFirebaseGoogleLogin}
+                className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-krem dark:bg-[#1B1310] border border-khaki/40 dark:border-[#3E2D26] hover:border-cokelat/50 text-cokelat dark:text-[#F5EFE8] font-semibold text-sm flex items-center justify-center gap-2.5 transition-colors disabled:opacity-60"
               >
                 <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                   <path
@@ -203,52 +216,13 @@ export function LoginPage({
                     d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.8-5.4 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.3 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z"
                   />
                 </svg>
-                <span>Masuk dengan Google</span>
+                <span>
+                  {isGoogleLoading ? 'Menghubungkan ke Google...' : 'Masuk dengan Google'}
+                </span>
               </button>
-
-              {showGoogleBox && (
-                <form
-                  onSubmit={handleGoogleProceed}
-                  className="rounded-xl bg-krem border border-khaki/30 p-3.5 space-y-3"
-                >
-                  <p className="text-xs font-semibold text-cokelat">
-                    Pilih / Konfirmasi Akun Google
-                  </p>
-                  <div>
-                    <label htmlFor="google-name" className="block text-[11px] font-medium text-cokelat/75 mb-1">
-                      Nama Akun Google
-                    </label>
-                    <input
-                      id="google-name"
-                      type="text"
-                      value={googleName}
-                      onChange={(e) => setGoogleName(e.target.value)}
-                      className="w-full min-h-[40px] px-3 py-1.5 rounded-xl bg-white border border-khaki/35 text-sm text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="google-email" className="block text-[11px] font-medium text-cokelat/75 mb-1">
-                      Email Google
-                    </label>
-                    <input
-                      id="google-email"
-                      type="email"
-                      value={googleEmail}
-                      onChange={(e) => setGoogleEmail(e.target.value)}
-                      className="w-full min-h-[40px] px-3 py-1.5 rounded-xl bg-white border border-khaki/35 text-sm text-cokelat dark:text-[#F5EFE8] focus:outline-none focus:border-hijau"
-                      required
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    className="w-full min-h-[42px] px-4 py-2 rounded-xl bg-hijau text-krem text-xs font-semibold hover:bg-hijau/90 transition-colors flex items-center justify-center gap-1.5"
-                  >
-                    <span>Lanjutkan dengan Akun Google</span>
-                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                </form>
-              )}
+              <p className="text-[11px] text-center text-cokelat/65 dark:text-[#B8A39B]">
+                Disarankan untuk sinkronisasi otomatis akun dan grup Pramuka Khusus di semua perangkat
+              </p>
             </div>
 
             <div className="flex items-center gap-3 text-xs text-cokelat/60">
